@@ -17,6 +17,9 @@ import { memo } from 'react'
 const P = {
   /* ---- navigation ---- */
   house: <path d="M3.5 10.7 12 3.8l8.5 6.9M5.9 9.4V19a1.4 1.4 0 0 0 1.4 1.4h9.4A1.4 1.4 0 0 0 18.1 19V9.4" />,
+  // nutrition: the Food tab (fork and knife) and the shopping list (a basket)
+  food: <path d="M7.2 3.4v6.2a2 2 0 0 0 2 2v9M11.2 3.4v6.2a2 2 0 0 1-2 2M9.2 3.4v5.4M16.8 20.6V3.4c-2 1.2-3.2 3.6-3.2 6.6v3.4h3.2" />,
+  basket: <path d="M3.8 9.2h16.4l-1.7 9.3a1.6 1.6 0 0 1-1.6 1.3H7.1a1.6 1.6 0 0 1-1.6-1.3L3.8 9.2Zm4.4 0 3-5.2m4.6 5.2-3-5.2M9.4 13v3.6m5.2-3.6v3.6" />,
   calendar: <><rect x="3.4" y="5.2" width="17.2" height="15.4" rx="3.2" /><path d="M8.2 3.4v3.4M15.8 3.4v3.4M3.4 10.2h17.2" /></>,
   chart: <path d="M4.5 20.2V13M9.5 20.2V6.4M14.5 20.2v-5.1M19.5 20.2V9.6" />,
   magnifier: <><circle cx="11" cy="11" r="7" /><path d="m20.5 20.5-4.4-4.4" /></>,

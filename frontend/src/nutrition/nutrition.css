@@ -1,0 +1,4 @@
+/* The Food area's own styles. Prefixed nu- so nothing here can restyle an upstream screen.
+   Colours and sizes come from upstream's variables (index.css), so both themes just work. */
+.nu-sections{margin:0 -4px 10px}
+.nu-loading{min-height:40vh}

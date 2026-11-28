@@ -9,6 +9,8 @@ import Icon from './Icon.jsx'
 import Elapsed from './Elapsed.jsx'
 import { useConnectionTrouble } from './SyncBanner.jsx'
 import { retapTab } from '../lib/scroll-top.js'
+import { nt } from '../nutrition/i18n.js'
+import { nutritionOn } from '../nutrition/api.js'
 
 // Module scope, not TabBar's render body. Declared inside it, `Tab` was a new function on every
 // render, so React saw a different component type each time and threw the button away and built a
@@ -30,6 +32,7 @@ export default function TabBar({ onStart, onPick }) {
   const hold = useRef(null)
   const loc = useLocation()
   const S = useStore(s => s.S)
+  const config = useStore(s => s.config)
   const user = useStore(s => s.user)
   const isGuest = useStore(s => s.isGuest())
   // With the connection banner switched off, a sync problem shows as a dot on Home, the tab
@@ -82,6 +85,8 @@ export default function TabBar({ onStart, onPick }) {
   return (
     <nav id="tabbar">
       <Tab active={on('home')} icon="house" label={t('Home')} dot={trouble} onClick={() => switchTab('/home')} tour="tab-home" />
+      {/* nutrition: the Food tab, when the server serves nutrition (frontend/src/nutrition) */}
+      {nutritionOn(config) && <Tab active={on('food')} icon="food" label={nt('Food')} onClick={() => switchTab('/food')} tour="tab-food" />}
       <Tab active={on('plan')} icon="calendar" label={t('Plan')} onClick={() => switchTab('/plan')} tour="tab-plan" />
       {/* On the workout screen itself there is nothing to resume, so the button reads as the
           tab it is and stays lit (#29); anywhere else it brings you back to the exercise you
