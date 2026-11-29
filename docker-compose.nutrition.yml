@@ -1,0 +1,17 @@
+# nutrition: use this fork's own images, built from this checkout, instead of upstream's.
+#
+# docker-compose.yml names upstream's published images (ghcr.io/duartesantos8/...), and those do
+# not contain the nutrition extension. With this file added, `docker compose pull` cannot swap
+# them back in: the images are always built here.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.nutrition.yml up -d --build
+#
+# or once, in .env:  COMPOSE_FILE=docker-compose.yml:docker-compose.nutrition.yml
+# Data stays in ./data (nutrition in ./data/nutrition/), exactly as before.
+services:
+  api:
+    image: opengym-nutrition-api:local
+    pull_policy: build
+  web:
+    image: opengym-nutrition-web:local
+    pull_policy: build

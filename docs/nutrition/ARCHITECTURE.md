@@ -104,9 +104,15 @@ What is sent to the provider is listed in [PRIVACY.md](PRIVACY.md).
 
 Everything lives in `frontend/src/nutrition/`. The upstream files gain only these lines:
 
-- `App.jsx`: one lazy import and one `<Route path="/food/*">`, gated on the module.
-- `components/TabBar.jsx`: a **Food** tab when the module is on.
-- `lib/modules.js`: a `nutrition` module (Settings → Modules), so it can be switched off.
+- `App.jsx`: one lazy import and one `<Route path="/food/*">`.
+- `components/TabBar.jsx`: a **Food** tab.
+- `components/Icon.jsx`: two icons (`food`, `basket`).
+
+The tab and the route appear only when `GET /api/config` (signed in) carries
+`nutrition: { on: true }`, which the server sends unless `NUTRITION=off`. It is not an entry in
+upstream's Settings → Modules: that page needs copy for every module in all 19 locale packs, and
+upstream's own tests pin the exact list of modules and tabs. Gating on the server flag keeps
+those tests as they are, because they run without a server.
 
 Strings use `nt()` from `nutrition/i18n.js`, not upstream's `t()`. Upstream's
 `check-source-strings --strict` requires every `t()` literal to exist in all 19 locale packs.

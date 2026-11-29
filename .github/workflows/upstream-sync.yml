@@ -1,0 +1,283 @@
+# Weekly check that upstream openGym (DuarteSantos8/openGym) still merges cleanly into this fork.
+#
+# The job merges upstream/main into a temporary branch, upstream-sync/<date>, made from main, runs
+# the checks, and pushes that branch as ONE pull request into main. It never merges the pull
+# request and never deploys. A merge conflict fails the job and nothing is pushed.
+#
+# The checks run inside this job on purpose: a pull request opened with GITHUB_TOKEN does not
+# trigger other workflows (test.yml would not run on it).
+#
+# Details and the manual route: docs/nutrition/UPSTREAM.md and scripts/upstream-sync.sh.
+name: Upstream sync
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: 26
+  UPSTREAM_URL: https://github.com/DuarteSantos8/openGym.git
+
+jobs:
+  sync:
+    # Upstream itself has nothing to sync with.
+    if: github.repository != 'DuarteSantos8/openGym'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # persist-credentials stays on: the push below uses the token git stored here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Add upstream and fetch its main
+        run: |
+          set -euo pipefail
+          if git remote | grep -qx upstream; then
+            git remote set-url upstream "$UPSTREAM_URL"
+          else
+            git remote add upstream "$UPSTREAM_URL"
+          fi
+          git fetch --no-tags upstream '+refs/heads/main:refs/remotes/upstream/main'
+
+      - name: Is there anything new upstream?
+        id: range
+        run: |
+          set -euo pipefail
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Up to date: upstream/main is already in main." >> "$GITHUB_STEP_SUMMARY"
+            echo "needed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "needed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: steps.range.outputs.needed == 'true'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Merge upstream/main into the sync branch
+        id: merge
+        if: steps.range.outputs.needed == 'true'
+        run: |
+          set -euo pipefail
+          branch="upstream-sync/$(date -u +%F)"
+          echo "SYNC_BRANCH=$branch" >> "$GITHUB_ENV"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -C "$branch"
+          if ! git merge --no-ff --no-edit upstream/main; then
+            {
+              echo "## Upstream sync: the merge conflicted"
+              echo
+              echo "Nothing was pushed. Files in conflict:"
+              echo
+              echo "| File | Kind |"
+              echo "| --- | --- |"
+            } >> "$GITHUB_STEP_SUMMARY"
+            git diff --name-only --diff-filter=U | while IFS= read -r f; do
+              if grep -q 'nutrition[:]' "$f"; then kind="upstream file with fork edits"; else kind="other"; fi
+              echo "| \`$f\` | $kind |" >> "$GITHUB_STEP_SUMMARY"
+            done
+            git merge --abort
+            exit 1
+          fi
+
+      # Each check continues on error, so every result is recorded; the last step fails the job.
+      - name: Install api dependencies
+        if: steps.range.outputs.needed == 'true'
+        working-directory: api
+        run: npm ci --omit=optional --no-audit --no-fund
+
+      - name: Install root dependencies (js-yaml, for the generated-file checks)
+        if: steps.range.outputs.needed == 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Install mcp dependencies
+        if: steps.range.outputs.needed == 'true'
+        working-directory: mcp
+        run: npm ci --no-audit --no-fund
+
+      - name: Install frontend dependencies
+        if: steps.range.outputs.needed == 'true'
+        working-directory: frontend
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: API suite
+        id: api_suite
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: api
+        run: npm test
+
+      - name: API nutrition tests
+        id: api_nutrition
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: api
+        run: node --test test/nutrition-*.test.js
+
+      - name: Frontend nutrition tests
+        id: frontend_nutrition
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: frontend
+        run: npx vitest run src/nutrition
+
+      - name: Frontend suite
+        id: frontend_suite
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: frontend
+        run: npx vitest run
+
+      - name: MCP suite
+        id: mcp_suite
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: mcp
+        run: npm test
+
+      - name: Generated catalogue is current
+        id: catalogue
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        run: node scripts/catalogue/build.mjs --check
+
+      - name: Generated coach assets are current
+        id: coach_assets
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        run: node scripts/build-coach-assets.mjs --check
+
+      - name: Generated API docs are current
+        id: api_docs
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        run: node scripts/build-api-docs.mjs --check
+
+      - name: Locale packs are in sync
+        id: locales
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: frontend
+        run: node scripts/check-locales.mjs
+
+      - name: Source strings
+        id: source_strings
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: frontend
+        run: node scripts/check-source-strings.mjs --strict
+
+      - name: Frontend build
+        id: frontend_build
+        if: steps.range.outputs.needed == 'true'
+        continue-on-error: true
+        working-directory: frontend
+        run: npx vite build
+
+      - name: Push the sync branch and open or update its pull request
+        id: pr
+        if: steps.merge.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          API_SUITE: ${{ steps.api_suite.outcome }}
+          API_NUTRITION: ${{ steps.api_nutrition.outcome }}
+          FRONTEND_NUTRITION: ${{ steps.frontend_nutrition.outcome }}
+          FRONTEND_SUITE: ${{ steps.frontend_suite.outcome }}
+          MCP_SUITE: ${{ steps.mcp_suite.outcome }}
+          CATALOGUE: ${{ steps.catalogue.outcome }}
+          COACH_ASSETS: ${{ steps.coach_assets.outcome }}
+          API_DOCS: ${{ steps.api_docs.outcome }}
+          LOCALES: ${{ steps.locales.outcome }}
+          SOURCE_STRINGS: ${{ steps.source_strings.outcome }}
+          FRONTEND_BUILD: ${{ steps.frontend_build.outcome }}
+        run: |
+          set -euo pipefail
+          date_tag="$(date -u +%F)"
+          title="Upstream sync $date_tag"
+          body="$RUNNER_TEMP/pr-body.md"
+          row() { echo "| $1 | $2 |"; }
+          count="$(git rev-list --count main..upstream/main)"
+          git diff --name-only main...upstream/main > "$RUNNER_TEMP/changed.txt"
+          git grep -l 'nutrition[:]' -- api frontend/src web .github > "$RUNNER_TEMP/edited.txt" || true
+          {
+            echo "Merges upstream/main into main through \`$SYNC_BRANCH\`. Nothing has been merged into main."
+            echo
+            echo "Pull requests opened with GITHUB_TOKEN do not trigger other workflows, so the checks below ran inside the sync job."
+            echo
+            echo "## Upstream commits merged ($count)"
+            echo
+            echo '```'
+            git log --oneline main..upstream/main -n 50
+            echo '```'
+            echo
+            echo "## Upstream files with fork edits that upstream also changed"
+            echo
+            grep -Fxf "$RUNNER_TEMP/edited.txt" "$RUNNER_TEMP/changed.txt" | sed 's/^/- /' || echo "- none"
+            echo
+            echo "## Checks"
+            echo
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            row "API suite" "$API_SUITE"
+            row "API nutrition tests" "$API_NUTRITION"
+            row "Frontend nutrition tests" "$FRONTEND_NUTRITION"
+            row "Frontend suite" "$FRONTEND_SUITE"
+            row "MCP suite" "$MCP_SUITE"
+            row "Generated catalogue" "$CATALOGUE"
+            row "Generated coach assets" "$COACH_ASSETS"
+            row "Generated API docs" "$API_DOCS"
+            row "Locale packs" "$LOCALES"
+            row "Source strings (strict)" "$SOURCE_STRINGS"
+            row "Frontend build" "$FRONTEND_BUILD"
+          } > "$body"
+          cat "$body" >> "$GITHUB_STEP_SUMMARY"
+          git push --force-with-lease origin "HEAD:refs/heads/$SYNC_BRANCH"
+          pr="$(gh pr list --head "$SYNC_BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$pr" ]; then
+            gh pr edit "$pr" --title "$title" --body-file "$body"
+          else
+            gh pr create --base main --head "$SYNC_BRANCH" --title "$title" --body-file "$body"
+          fi
+
+      - name: Fail the job if a check did not pass
+        if: steps.merge.outcome == 'success'
+        run: |
+          set -euo pipefail
+          failed=0
+          for pair in \
+            "API suite=${{ steps.api_suite.outcome }}" \
+            "API nutrition tests=${{ steps.api_nutrition.outcome }}" \
+            "Frontend nutrition tests=${{ steps.frontend_nutrition.outcome }}" \
+            "Frontend suite=${{ steps.frontend_suite.outcome }}" \
+            "MCP suite=${{ steps.mcp_suite.outcome }}" \
+            "Generated catalogue=${{ steps.catalogue.outcome }}" \
+            "Generated coach assets=${{ steps.coach_assets.outcome }}" \
+            "Generated API docs=${{ steps.api_docs.outcome }}" \
+            "Locale packs=${{ steps.locales.outcome }}" \
+            "Source strings=${{ steps.source_strings.outcome }}" \
+            "Frontend build=${{ steps.frontend_build.outcome }}"; do
+            name="${pair%%=*}"
+            outcome="${pair#*=}"
+            if [ "$outcome" != "success" ]; then
+              echo "::error::$name: $outcome"
+              failed=1
+            fi
+          done
+          exit "$failed"
