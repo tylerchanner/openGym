@@ -38,3 +38,16 @@ export function FoodHeader({ title, sub, actions }) {
     <button className="iconbtn" onClick={() => nav('/food/settings')} aria-label={nt('Food settings')}><Icon name="gear" /></button>
   </div>
 }
+
+/** The title row of a detail screen (one food, one settings page): a back button, the title, actions. */
+export function DetailHeader({ title, sub, to = '/food', actions }) {
+  const nav = useNavigate()
+  return <div className="hdr">
+    <button className="iconbtn" onClick={() => nav(to)} aria-label={nt('Back')}><Icon name="chevronLeft" /></button>
+    <div style={{ flex: 1 }}>
+      <h1 className="nu-h1">{title}</h1>
+      {sub && <div className="sub">{sub}</div>}
+    </div>
+    {actions}
+  </div>
+}
