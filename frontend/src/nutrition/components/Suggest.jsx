@@ -1,9 +1,9 @@
-// Placeholder: "What should I eat?", replaced by the suggestions sheet (suggest op).
+// "What should I eat?" sheet: opened from the Today screen. The sheet itself is SuggestSheet.jsx.
 import { useUI } from '../../store/useUI.js'
-import { nt } from '../i18n.js'
+import { todayISO } from '../plan-kit.jsx'
+import SuggestSheet from './SuggestSheet.jsx'
 
 /** Opens the suggestions sheet for a day. `dayType` is 'training' or 'rest' (day-type.js). */
 export function openSuggest({ date, dayType } = {}) {
-  useUI.getState().openSheet(close => <div className="sheet-body"><div className="sheet-title">{nt('What should I eat?')}</div>
-    <button className="btn" onClick={close}>{nt('Close')}</button></div>)
+  useUI.getState().openSheet(close => <SuggestSheet date={date || todayISO()} dayType={dayType} shut={close} />)
 }

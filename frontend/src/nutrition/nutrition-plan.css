@@ -1,0 +1,158 @@
+/* The planning screens: recipes, pantry, meal plan, shopping, insights, suggestions. Every class is
+   nu-pl-, so nothing here can restyle an upstream screen or the other Food screens. Colours come
+   from upstream's variables, so both themes work; tints are plain rgba (no color-mix). */
+.nu-pl-page{padding-bottom:24px}
+.nu-pl-plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.nu-pl-loading,.nu-pl-empty{padding:20px 4px;line-height:1.5}
+.nu-pl-error{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;padding:10px 12px;border-radius:var(--r);
+  background:rgba(255,69,58,.14);color:var(--red-ink)}
+.nu-pl-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 10px;color:var(--label-2);font-size:var(--fs-footnote);line-height:1.4}
+.nu-pl-note .icn{flex:none;margin-top:2px}
+.nu-pl-toolbar{display:flex;gap:8px;margin:0 0 10px}
+
+/* ---- blocks, cards, rows ---------------------------------------------------------------- */
+.nu-pl-block{margin:18px 0}
+.nu-pl-block-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.nu-pl-block-h h2{font-size:var(--fs-title3);font-weight:600;letter-spacing:-.02em;margin:0}
+.nu-pl-card{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:12px 14px;border-radius:var(--r-card);
+  background:var(--surface);color:var(--label);text-align:start}
+.nu-pl-card.on{box-shadow:inset 0 0 0 2px var(--acc)}
+.nu-pl-tap{cursor:pointer;transition:transform var(--fast) var(--ease)}
+.nu-pl-tap:active{transform:scale(var(--press-scale-card))}
+.nu-pl-row{display:flex;align-items:center;gap:10px;min-height:44px}
+.nu-pl-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nu-pl-title{font-size:var(--fs-body);font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+.nu-pl-meta{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.nu-pl-tags{display:flex;flex-wrap:wrap;gap:4px}
+.nu-pl-tag{padding:1px 8px;border-radius:99px;background:var(--surface-2);font-size:var(--fs-caption);color:var(--label-2)}
+.nu-pl-badge{display:inline-flex;align-items:center;flex:none;margin-inline-start:6px;padding:2px 9px;border-radius:99px;
+  background:var(--surface-3);color:var(--label);font-size:var(--fs-caption);font-weight:500}
+.nu-pl-badge.ok{background:var(--acc-soft);color:var(--acc-ink)}
+.nu-pl-badge.warn{background:rgba(255,159,10,.18);color:var(--orange-ink)}
+.nu-pl-badge.bad{background:rgba(255,69,58,.16);color:var(--red-ink)}
+.nu-pl-flag.warn{color:var(--orange-ink);font-weight:500}
+.nu-pl-flag.bad{color:var(--red-ink);font-weight:600}
+.nu-pl-problems{margin:10px 0;padding:10px 12px;border-radius:var(--r);background:rgba(255,159,10,.14);font-size:var(--fs-footnote)}
+.nu-pl-problems ul{margin:6px 0 0;padding-inline-start:18px}
+.nu-pl-actions{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:12px}
+.nu-pl-actions.wrap{flex-wrap:wrap;justify-content:flex-start}
+.nu-pl-actions .btn{width:auto;flex:none}
+.nu-pl-page .btn.sm,.nu-pl-sheet .btn.sm{min-height:44px}
+.nu-pl-filters{margin:6px 0 10px}
+.nu-pl-preview{margin:8px 0;padding:10px 12px;border-radius:var(--r);background:var(--surface-2)}
+.nu-pl-inline{display:flex;gap:8px;align-items:center}
+.nu-pl-inline .field{flex:1;min-width:0}
+.nu-pl-inline .btn{width:auto;flex:none}
+.nu-pl-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.nu-pl-switch{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.nu-pl-switches{display:flex;flex-direction:column;margin:6px 0}
+
+/* ---- sheets and forms ------------------------------------------------------------------- */
+.nu-pl-sheet{display:flex;flex-direction:column;gap:12px}
+.nu-pl-sheet h3{margin:0}
+.nu-pl-sheet h4,.nu-pl-suggest h4{margin:6px 0 0;font-size:var(--fs-subhead);font-weight:600}
+.nu-pl-scroll{max-height:30vh;overflow-y:auto}
+.nu-pl-form{display:flex;flex-direction:column;gap:14px}
+.nu-pl-field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.nu-pl-label{font-size:var(--fs-footnote);color:var(--label-2)}
+.nu-pl-field .field{width:100%}
+.nu-pl-menu{gap:4px}
+.nu-pl-menu-item{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:10px 14px;
+  border-radius:var(--r);background:var(--surface-2);color:var(--label);text-align:start;font-size:var(--fs-body)}
+.nu-pl-menu-item.danger{color:var(--red-ink)}
+.nu-pl-menu-item:disabled{opacity:.4}
+.nu-pl-when{display:flex;flex-direction:column;gap:8px}
+
+/* ---- recipe editor ---------------------------------------------------------------------- */
+.nu-pl-photo{display:flex;flex-direction:column;gap:8px}
+.nu-pl-photo img{width:100%;max-height:240px;object-fit:cover;border-radius:var(--r-card)}
+.nu-pl-photo-ph{display:grid;place-items:center;height:96px;border-radius:var(--r-card);background:var(--surface)}
+.nu-pl-photo-btns{display:flex;gap:8px}
+.nu-pl-photo-btns .btn{width:auto}
+.nu-pl-rating{display:flex;gap:4px}
+.nu-pl-rating .iconbtn{width:44px;height:44px}
+.nu-pl-rating .iconbtn[aria-pressed="true"]{color:var(--gold-ink)}
+.nu-pl-ing{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:var(--r-card);background:var(--surface)}
+.nu-pl-ing-h{display:flex;align-items:center;gap:8px}
+.nu-pl-ing-name{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere}
+.nu-pl-ing-q{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.nu-pl-ing-q .field{width:7rem}
+.nu-pl-alts{padding:0}
+.nu-pl-unmatched{margin-top:14px}
+.nu-pl-nutri{margin:0;display:flex;flex-direction:column;gap:8px}
+.nu-pl-nutri>div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 12px}
+.nu-pl-nutri dt{color:var(--label-2)}
+.nu-pl-nutri dd{margin:0;font-weight:500}
+.nu-pl-scaler{margin-top:14px}
+.nu-pl-scaled{margin-top:8px}
+
+/* ---- pantry ----------------------------------------------------------------------------- */
+.nu-pl-alertgroup h3{margin:0 0 4px;font-size:var(--fs-subhead);font-weight:600}
+.nu-pl-foodgroup{margin-bottom:8px}
+.nu-pl-foodname{margin:8px 0 4px;font-size:var(--fs-subhead);font-weight:600}
+
+/* ---- meal plan -------------------------------------------------------------------------- */
+.nu-pl-weeknav{display:flex;align-items:center;gap:8px;margin:4px 0 8px}
+.nu-pl-week{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.nu-pl-day{padding:12px;border-radius:var(--r-card);background:var(--surface)}
+.nu-pl-day.today{box-shadow:inset 0 0 0 2px var(--acc)}
+.nu-pl-day-h{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.nu-pl-day-h h2{margin:0;font-size:var(--fs-body);font-weight:600}
+.nu-pl-meal{margin-top:8px}
+.nu-pl-meal-h{display:flex;align-items:center;justify-content:space-between}
+.nu-pl-meal-h h3{margin:0;font-size:var(--fs-footnote);font-weight:600;color:var(--label-2)}
+.nu-pl-entry{display:flex;align-items:center;gap:8px;min-height:48px;padding:4px 0;border-top:1px solid var(--sep-op)}
+.nu-pl-entry.logged .nu-pl-title{opacity:.7}
+.nu-pl-entry .btn{width:auto;flex:none}
+.nu-pl-totals{margin-top:10px;padding-top:8px;border-top:1px solid var(--sep);display:flex;flex-direction:column;gap:6px;font-size:var(--fs-footnote)}
+.nu-pl-total{display:flex;flex-direction:column;gap:4px}
+.nu-pl-bar{display:block;height:6px;border-radius:99px;background:var(--surface-3);overflow:hidden}
+.nu-pl-bar i{display:block;height:100%;background:var(--acc)}
+@media (min-width:1100px){
+  .narrow.nu-pl-wide{max-width:1280px}
+  .nu-pl-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:start}
+  .nu-pl-day{padding:10px}
+}
+
+/* ---- shopping --------------------------------------------------------------------------- */
+.nu-pl-listrow{display:flex;align-items:center;gap:6px}
+.nu-pl-addbar{display:flex;gap:8px;align-items:center;margin:4px 0 10px}
+.nu-pl-addbar .field{flex:1;min-width:0}
+.nu-pl-addbar .btn{width:auto;flex:none}
+.nu-pl-groupmode{margin:0 0 12px}
+.nu-pl-group{margin:14px 0}
+.nu-pl-group h2{margin:0 0 6px;font-size:var(--fs-title3);font-weight:700}
+.nu-pl-group h3{margin:8px 0 4px;font-size:var(--fs-footnote);font-weight:600;color:var(--label-2);text-transform:uppercase;letter-spacing:.04em}
+.nu-pl-shop{display:flex;align-items:center;gap:4px;border-radius:var(--r-card);background:var(--surface)}
+.nu-pl-shop-main{flex:1;min-width:0;display:flex;align-items:center;gap:14px;min-height:64px;padding:10px 12px;color:var(--label);text-align:start}
+.nu-pl-shop.done .nu-pl-title{text-decoration:line-through;opacity:.6}
+.nu-pl-tick{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:99px;border:2px solid var(--label-3);color:var(--on-acc)}
+.nu-pl-shop.done .nu-pl-tick{background:var(--acc);border-color:var(--acc)}
+.nu-pl-price{flex:none;font-variant-numeric:tabular-nums;color:var(--label-2)}
+.nu-pl-total-bar{position:sticky;bottom:12px;display:flex;align-items:baseline;gap:10px;justify-content:space-between;margin:12px 0;padding:12px 16px;
+  border-radius:var(--r-card);background:var(--surface-3);box-shadow:0 2px 10px rgba(0,0,0,.2)}
+.nu-pl-total-bar b{font-size:var(--fs-title3)}
+.nu-pl-fold{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 4px;font-size:var(--fs-body);font-weight:600;color:var(--label);text-align:start}
+.nu-pl-covered{padding:6px 4px}
+
+/* ---- suggestions ------------------------------------------------------------------------ */
+.nu-pl-sugg{flex-direction:column;align-items:stretch}
+.nu-pl-remaining{margin:0}
+.nu-pl-ideas{margin-top:8px;padding:10px 12px;border-radius:var(--r);background:var(--surface-2)}
+
+/* ---- insights --------------------------------------------------------------------------- */
+.nu-pl-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:8px}
+.nu-pl-stat{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:var(--r);background:var(--surface)}
+.nu-pl-stat b{font-size:var(--fs-title3);font-variant-numeric:tabular-nums}
+.nu-pl-sentences{margin:12px 0 0;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px}
+.nu-pl-chart{margin:0}
+.nu-pl-chart svg{display:block;border-radius:var(--r);background:var(--surface)}
+.nu-pl-bar-rect{fill:var(--acc);opacity:.75}
+.nu-pl-bar-rect.training{opacity:1}
+.nu-pl-target{stroke:var(--orange-ink);stroke-width:2}
+.nu-pl-gap{fill:var(--label-3)}
+.nu-pl-details{margin-top:6px;font-size:var(--fs-footnote)}
+.nu-pl-details summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--acc-ink)}
+.nu-pl-table{width:100%;border-collapse:collapse;font-size:var(--fs-footnote);font-variant-numeric:tabular-nums}
+.nu-pl-table th,.nu-pl-table td{padding:6px 8px;text-align:start;border-bottom:1px solid var(--sep-op)}
+.nu-pl-table thead th{color:var(--label-2);font-weight:500}
