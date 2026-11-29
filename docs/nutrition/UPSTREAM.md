@@ -68,6 +68,12 @@ Weekly sync (`.github/workflows/upstream-sync.yml`):
 - It runs every Monday at 06:00 UTC, and it can be started by hand from the Actions tab.
 - It merges upstream's main into a temporary branch named `upstream-sync/<date>`, made from `main`.
 - It runs the main checks of the test workflow, plus the nutrition tests on their own.
+- It is two jobs. The one that installs and runs upstream's code has a read-only token and no
+  stored credentials. The one that pushes the branch and opens the pull request runs no code from
+  the merged tree at all: it repeats the same merge with git and pushes it. The check results in
+  the pull request come from the first job, so treat them as a guide and review the changes.
+- Protect `main` with a branch rule (Settings → Rules) that requires a pull request, so no
+  workflow token can push to it directly.
 - It opens one pull request into `main`, titled "Upstream sync <date>", or updates the open one.
   The body lists the upstream commits, the upstream files with fork edits that upstream changed in
   this range, and the result of each check.
