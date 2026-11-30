@@ -264,6 +264,9 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
     <a class="side-link" href="#integrations"><b>Integrations</b></a>
   </div>
   <div class="side-group">
+    <a class="side-link" href="#nutrition"><b>Nutrition</b></a>
+  </div>
+  <div class="side-group">
     <a class="side-link" href="#tokens"><b>Scoped tokens</b></a>
   </div>
   <div class="side-group">
@@ -306,6 +309,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="ref-toc-group"><a class="ref-toc-a" href="#media">Media</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#coach">AI Coach</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#integrations">Integrations</a></div>
+  <div class="ref-toc-group"><a class="ref-toc-a" href="#nutrition">Nutrition</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#tokens">Scoped tokens</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#mcp">MCP connector</a></div>
   <div class="ref-toc-group"><a class="ref-toc-a" href="#trainers">Trainers</a></div>
@@ -328,7 +332,7 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <p class="api-facts">
     <span>OpenAPI 3.1.0</span>
     <span>openGym v1.4.5</span>
-    <span>177 endpoints</span>
+    <span>181 endpoints</span>
     <span>AGPL-3.0-or-later</span>
   </p>
 
@@ -3675,6 +3679,195 @@ main.api-main .lead { color: var(--fg-2); max-width: 58ch; margin: 14px 0 0; fon
   <div class="prow rrow">
     <span class="r-code s4">404</span>
     <span class="p-desc"><code>code</code> <code>off</code>: the server runs without <code>INTEGRATIONS</code> (the default). <code>code</code> <code>missing</code>: no such connection on this profile (another profile's id is the same answer).<span class="r-sig"><code>{&quot;error&quot;:&quot;integrations are off on this server&quot;}</code></span></span>
+  </div>
+    </div>
+  </div>
+</details>
+  </div>
+</section>
+
+<section class="api-sec" id="nutrition">
+  <h2>Nutrition</h2>
+  <p class="sub">Food and nutrition: a diary, personal food database, recipes, pantry, meal plan, shopping lists and analytics, kept in one SQLite file per profile (docs/nutrition/ARCHITECTURE.md). On unless the server runs with <code>NUTRITION=off</code>, then every route here answers 404 <code>nutrition-off</code>. The optional AI uses the Coach's HTTPS provider.</p>
+  <div class="eps">
+
+<details class="ep" id="op-nutritionRpc">
+  <summary>
+    <span class="m post">POST</span>
+    <span class="ep-path"><code>/api/nutrition/rpc</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Every nutrition read and write, one operation per call</span>
+  </summary>
+  <div class="ep-body">
+<p>The Food area's whole API behind one route (docs/nutrition/API.md has every argument and result shape). The body is <code>{ &quot;op&quot;: &quot;&lt;name&gt;&quot;, &quot;args&quot;: { ... } }</code>; the answer is <code>{ &quot;data&quot;: ... }</code>. Data lives in the profile's own SQLite file under <code>DATA_DIR/nutrition/</code>, so one profile can never reach another's rows.</p>
+<p>Operations: <code>settings.get</code>, <code>settings.set</code>, <code>foods.search</code>, <code>foods.quick</code>, <code>foods.get</code>, <code>foods.save</code>, <code>foods.duplicate</code>, <code>foods.archive</code>, <code>foods.favourite</code>, <code>foods.barcode</code>, <code>photos.put</code>, <code>photos.delete</code>, <code>diary.day</code>, <code>diary.range</code>, <code>diary.add</code>, <code>diary.update</code>, <code>diary.delete</code>, <code>diary.copy</code>, <code>stock.apply</code>, <code>templates.list</code>, <code>templates.save</code>, <code>templates.delete</code>, <code>templates.log</code>, <code>recipes.list</code>, <code>recipes.get</code>, <code>recipes.save</code>, <code>recipes.archive</code>, <code>recipes.delete</code>, <code>recipes.prepare</code>, <code>pantry.list</code>, <code>pantry.save</code>, <code>pantry.adjust</code>, <code>pantry.move</code>, <code>pantry.delete</code>, <code>pantry.add</code>, <code>prepared.save</code>, <code>prepared.adjust</code>, <code>prepared.delete</code>, <code>plan.range</code>, <code>plan.save</code>, <code>plan.delete</code>, <code>plan.move</code>, <code>plan.copy</code>, <code>plan.log</code>, <code>shopping.lists</code>, <code>shopping.get</code>, <code>shopping.save</code>, <code>shopping.delete</code>, <code>shopping.item</code>, <code>shopping.removeItem</code>, <code>shopping.generate</code>, <code>shopping.frequent</code>, <code>shopping.toPantry</code>, <code>suggest</code>, <code>analytics.days</code>, <code>ai.status</code>, <code>ai.log</code>, <code>ai.label</code>, <code>ai.meal</code>, <code>ai.recipe</code>, <code>ai.plan</code>, <code>backup.export</code>, <code>backup.import</code>.</p>
+<p>Every op also accepts <code>today</code> (a local date) in <code>args</code>, which stands in for the server's idea of today where an op needs one (expiry alerts, a batch's made-on date).</p>
+<p>A refusal is <code>400 { error, code }</code> with <code>code</code> one of <code>bad-args</code>, <code>unknown-op</code>, <code>not-found</code>, <code>conflict</code>, <code>ai-off</code>, <code>ai-failed</code>, <code>ai-no-vision</code>, <code>lookup-failed</code>, <code>too-large</code>. The AI operations need the Coach's provider to be an HTTPS one (Anthropic, OpenAI, Gemini, an OpenAI-compatible endpoint); <code>ai-off</code> otherwise. Each profile may make <code>NUTRITION_AI_DAILY</code> AI calls a day (default 150, 0 for no cap): past it the answer is <code>429</code> with <code>retryAfter</code> seconds. A request body is at most 5 MB, which bounds the photos sent to <code>ai.label</code> and <code>backup.import</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+<p class="ep-h">Request body <span class="p-hint">(JSON)</span></p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">op<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc">An operation name from the list above.</span>
+  </div>
+  <div class="prow">
+    <span class="p-name">args</span>
+    <span class="p-type">object</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+<pre><code>{
+  &quot;op&quot;: &quot;diary.day&quot;,
+  &quot;args&quot;: {
+    &quot;date&quot;: &quot;2026-03-10&quot;
+  }
+}</code></pre>
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The result of the operation.<span class="r-sig">{ data: object }</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">The request was refused, with a plain-English message and a code.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Food tracking is switched off on this server (<code>NUTRITION=off</code>), <code>code</code> <code>nutrition-off</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">429</span>
+    <span class="p-desc">The profile's daily AI cap is used up. Try again after <code>Retry-After</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s5">503</span>
+    <span class="p-desc">The server has no <code>node:sqlite</code> (it needs Node 22.5 or newer), <code>code</code> <code>nutrition-unavailable</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-nutritionPhoto">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/nutrition/photo</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">A stored product, label or recipe photo</span>
+  </summary>
+  <div class="ep-body">
+<p>The image bytes (<code>image/jpeg</code>, <code>image/png</code> or <code>image/webp</code>) of one of this profile's own photos. Another profile's photo id is the same <code>404</code> as one that does not exist.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">id<em class="p-req" title="required">required</em></span>
+    <span class="p-type">string</span>
+    <span class="p-desc"></span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The image.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">Not a valid photo id.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">No such photo (<code>code</code> <code>not-found</code>), or food tracking is off (<code>code</code> <code>nutrition-off</code>).</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-nutritionExport">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/nutrition/export</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">Download the nutrition data as JSON or CSV</span>
+  </summary>
+  <div class="ep-body">
+<p><code>format=json</code> with <code>what=all</code> is a full export (the same document <code>backup.export</code> returns, photos left out unless <code>photos=1</code>); a single <code>what</code> gives just that part and cannot be imported again. <code>format=csv</code> needs one of <code>diary</code>, <code>foods</code>, <code>recipes</code> or <code>pantry</code>. Text cells that a spreadsheet would run as a formula start with a <code>'</code>.</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+<p class="ep-h">Query parameters</p><div class="ptab">
+  <div class="prow">
+    <span class="p-name">format</span>
+    <span class="p-type">&quot;json&quot; | &quot;csv&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">what</span>
+    <span class="p-type">&quot;all&quot; | &quot;diary&quot; | &quot;foods&quot; | &quot;recipes&quot; | &quot;pantry&quot;</span>
+    <span class="p-desc"></span>
+  </div>
+  <div class="prow">
+    <span class="p-name">photos</span>
+    <span class="p-type">&quot;1&quot;</span>
+    <span class="p-desc"><code>1</code> puts the photos into a JSON export (base64).</span>
+  </div>
+</div>
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The file, as an attachment.<span class="r-sig">object</span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">400</span>
+    <span class="p-desc">An unknown format or part, or CSV for <code>what=all</code>.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Food tracking is switched off on this server, <code>code</code> <code>nutrition-off</code>.</span>
+  </div>
+    </div>
+  </div>
+</details>
+
+<details class="ep" id="op-nutritionBackup">
+  <summary>
+    <span class="m get">GET</span>
+    <span class="ep-path"><code>/api/nutrition/backup</code></span>
+    <span class="ep-chev" aria-hidden="true"></span>
+    <span class="ep-sum">A consistent SQLite copy of the profile's nutrition file</span>
+  </summary>
+  <div class="ep-body">
+<p>Made with <code>VACUUM INTO</code>, so it is a whole, readable database even while the profile is in use. <code>api/nutrition/backup-cli.mjs</code> does the same for every profile from the command line (for cron).</p>
+    <p class="ep-auth"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Requires a session: the cookie set at sign-in, or <code>Authorization: Bearer &lt;token&gt;</code> from mobile-app pairing.</span></p>
+
+
+    <p class="ep-h">Responses</p>
+    <div class="ptab">
+  <div class="prow rrow">
+    <span class="r-code s2">200</span>
+    <span class="p-desc">The database file, as an attachment.</span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">401</span>
+    <span class="p-desc">No session, expired/revoked session, or a disabled account.<span class="r-sig"><code>{&quot;error&quot;:&quot;not signed in&quot;}</code></span></span>
+  </div>
+  <div class="prow rrow">
+    <span class="r-code s4">404</span>
+    <span class="p-desc">Food tracking is switched off on this server, <code>code</code> <code>nutrition-off</code>.</span>
   </div>
     </div>
   </div>

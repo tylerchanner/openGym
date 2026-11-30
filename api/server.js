@@ -42,6 +42,8 @@ import { atomicWrite as durableWrite } from './durable.js';
 import { ipv6Groups, guardedLookup, pushEndpointError, MAX_PUSH_ENDPOINT, outboundLookup } from './net-guard.js';
 import { createIntegrations } from './integrations/index.js';
 import { integrationRoutes } from './integrations/routes.js';
+// nutrition: the Food area's server side (api/nutrition/, docs/nutrition/ARCHITECTURE.md)
+import { nutritionRoutes, nutritionOn, publicConfig as nutritionPublicConfig, removeUser as removeNutritionUser } from './nutrition/routes.js';
 import { buildIcs } from './integrations/calendar.js';
 import { deriveKey, seal as sealText, open as openSealed } from './integrations/crypto.js';
 import { excusedOn, nudgeFor, nudgeWindowOpen, toneOf } from './nudge.js';
@@ -1597,6 +1599,8 @@ function removeAccount(u) {
   try { MEDIA.removeUser(u.id); } catch (e) { console.error('media: could not remove uploads of', u.id, e.message); }
   // Their integrations: connections, sealed secrets and anything still waiting to be sent.
   try { integrations.removeUser(u.id); } catch (e) { console.error('integrations: could not remove', u.id, e.message); }
+  // nutrition: their food diary file (and its -wal and -shm).
+  try { removeNutritionUser(u.id); } catch (e) { console.error('nutrition: could not remove', u.id, e.message); }
   // Their grants, consents, roles and sharing log; as a trainer their name leaves members' logs.
   try {
     const members = org.removeUser(u.id);
@@ -2593,6 +2597,8 @@ const routes = {
       // Which integrations this server offers (only to a session, like the Coach block). Absent
       // with INTEGRATIONS unset, which is how the app knows to show the server cards as off.
       ...(readSession(req) && integrations.publicConfig() ? { integrations: integrations.publicConfig() } : {}),
+      // nutrition: the Food area is offered to a session when NUTRITION is not off.
+      ...(nutritionOn && readSession(req) ? { nutrition: nutritionPublicConfig(readSession(req).id) } : {}),
       // Trainers and studios (docs/TRAINERS.md): only to a session and only when on, so the app
       // shows no trace of the feature anywhere else.
       // `roles` decides whether the app shows the trainer dashboard; every route checks again anyway.
@@ -3609,6 +3615,10 @@ const routes = {
   // integrations/routes.js, handed the same helpers. With INTEGRATIONS unset they answer an empty
   // list (GET) or 404 "off", so the routes exist on every server and the app can tell.
   ...integrationRoutes({ json, readBody, readSession, hub: integrations, audit, origin: ORIGIN }),
+
+  /* ---------- nutrition ---------- */
+  // nutrition: api/nutrition/routes.js. With NUTRITION=off they answer 404 'nutrition-off'.
+  ...nutritionRoutes({ json, readBody, readSession }),
 
   /* ---------- trainers, gym leads, studios ---------- */
   // trainers/routes.js. Every decision about another profile is permissions.js; with TRAINERS

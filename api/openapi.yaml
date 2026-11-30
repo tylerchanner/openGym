@@ -215,6 +215,12 @@ tags:
       Settings → Integrations: outbound webhooks now, more providers later. Off unless the
       server runs with `INTEGRATIONS` (e.g. `INTEGRATIONS=webhook`); then a profile can add
       its own connections. Secrets are sealed at rest and shown once. See docs/INTEGRATIONS.md.
+  - name: nutrition
+    description: >-
+      Food and nutrition: a diary, personal food database, recipes, pantry, meal plan, shopping
+      lists and analytics, kept in one SQLite file per profile (docs/nutrition/ARCHITECTURE.md).
+      On unless the server runs with `NUTRITION=off`, then every route here answers 404
+      `nutrition-off`. The optional AI uses the Coach's HTTPS provider.
 
 security:
   - cookieAuth: []
@@ -3511,6 +3517,182 @@ paths:
                   failed: { type: integer }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/IntegrationsOff' }
+
+  /api/nutrition/rpc:
+    post:
+      tags: [nutrition]
+      operationId: nutritionRpc
+      summary: Every nutrition read and write, one operation per call
+      description: |
+        The Food area's whole API behind one route (docs/nutrition/API.md has every argument and
+        result shape). The body is `{ "op": "<name>", "args": { ... } }`; the answer is
+        `{ "data": ... }`. Data lives in the profile's own SQLite file under
+        `DATA_DIR/nutrition/`, so one profile can never reach another's rows.
+
+        Operations: `settings.get`, `settings.set`, `foods.search`, `foods.quick`, `foods.get`,
+        `foods.save`, `foods.duplicate`, `foods.archive`, `foods.favourite`, `foods.barcode`,
+        `photos.put`, `photos.delete`, `diary.day`, `diary.range`, `diary.add`, `diary.update`,
+        `diary.delete`, `diary.copy`, `stock.apply`, `templates.list`, `templates.save`,
+        `templates.delete`, `templates.log`, `recipes.list`, `recipes.get`, `recipes.save`,
+        `recipes.archive`, `recipes.delete`, `recipes.prepare`, `pantry.list`, `pantry.save`,
+        `pantry.adjust`, `pantry.move`, `pantry.delete`, `pantry.add`, `prepared.save`,
+        `prepared.adjust`, `prepared.delete`, `plan.range`, `plan.save`, `plan.delete`,
+        `plan.move`, `plan.copy`, `plan.log`, `shopping.lists`, `shopping.get`, `shopping.save`,
+        `shopping.delete`, `shopping.item`, `shopping.removeItem`, `shopping.generate`,
+        `shopping.frequent`, `shopping.toPantry`, `suggest`, `analytics.days`, `ai.status`,
+        `ai.log`, `ai.label`, `ai.meal`, `ai.recipe`, `ai.plan`, `backup.export`, `backup.import`.
+
+        Every op also accepts `today` (a local date) in `args`, which stands in for the server's
+        idea of today where an op needs one (expiry alerts, a batch's made-on date).
+
+        A refusal is `400 { error, code }` with `code` one of `bad-args`, `unknown-op`,
+        `not-found`, `conflict`, `ai-off`, `ai-failed`, `ai-no-vision`, `lookup-failed`,
+        `too-large`. The AI operations need the Coach's provider to be an HTTPS one (Anthropic,
+        OpenAI, Gemini, an OpenAI-compatible endpoint); `ai-off` otherwise. Each profile may make
+        `NUTRITION_AI_DAILY` AI calls a day (default 150, 0 for no cap): past it the answer is
+        `429` with `retryAfter` seconds. A request body is at most 5 MB, which bounds the photos
+        sent to `ai.label` and `backup.import`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [op]
+              properties:
+                op: { type: string, description: 'An operation name from the list above.' }
+                args: { type: object, additionalProperties: true }
+            example: { op: diary.day, args: { date: '2026-03-10' } }
+      responses:
+        '200':
+          description: The result of the operation.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: {}
+        '400':
+          description: The request was refused, with a plain-English message and a code.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [bad-args, unknown-op, not-found, conflict, ai-off, ai-failed, ai-no-vision, lookup-failed, too-large] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: 'Food tracking is switched off on this server (`NUTRITION=off`), `code` `nutrition-off`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429':
+          description: The profile's daily AI cap is used up. Try again after `Retry-After`.
+          headers:
+            Retry-After:
+              description: Seconds to wait.
+              schema: { type: integer }
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error: { type: string }
+                  code: { type: string, enum: [ai-cap] }
+                  retryAfter: { type: integer }
+        '503':
+          description: 'The server has no `node:sqlite` (it needs Node 22.5 or newer), `code` `nutrition-unavailable`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/nutrition/photo:
+    get:
+      tags: [nutrition]
+      operationId: nutritionPhoto
+      summary: A stored product, label or recipe photo
+      description: The image bytes (`image/jpeg`, `image/png` or `image/webp`) of one of this profile's own photos. Another profile's photo id is the same `404` as one that does not exist.
+      parameters:
+        - name: id
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/webp: { schema: { type: string, format: binary } }
+        '400':
+          description: Not a valid photo id.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No such photo (`code` `not-found`), or food tracking is off (`code` `nutrition-off`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/nutrition/export:
+    get:
+      tags: [nutrition]
+      operationId: nutritionExport
+      summary: Download the nutrition data as JSON or CSV
+      description: |
+        `format=json` with `what=all` is a full export (the same document `backup.export` returns,
+        photos left out unless `photos=1`); a single `what` gives just that part and cannot be
+        imported again. `format=csv` needs one of `diary`, `foods`, `recipes` or `pantry`.
+        Text cells that a spreadsheet would run as a formula start with a `'`.
+      parameters:
+        - name: format
+          in: query
+          schema: { type: string, enum: [json, csv], default: json }
+        - name: what
+          in: query
+          schema: { type: string, enum: [all, diary, foods, recipes, pantry], default: all }
+        - name: photos
+          in: query
+          description: '`1` puts the photos into a JSON export (base64).'
+          schema: { type: string, enum: ['1'] }
+      responses:
+        '200':
+          description: The file, as an attachment.
+          content:
+            application/json: { schema: { type: object } }
+            text/csv: { schema: { type: string } }
+        '400':
+          description: An unknown format or part, or CSV for `what=all`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: 'Food tracking is switched off on this server, `code` `nutrition-off`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/nutrition/backup:
+    get:
+      tags: [nutrition]
+      operationId: nutritionBackup
+      summary: A consistent SQLite copy of the profile's nutrition file
+      description: Made with `VACUUM INTO`, so it is a whole, readable database even while the profile is in use. `api/nutrition/backup-cli.mjs` does the same for every profile from the command line (for cron).
+      responses:
+        '200':
+          description: The database file, as an attachment.
+          content:
+            application/vnd.sqlite3: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: 'Food tracking is switched off on this server, `code` `nutrition-off`.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/activity:
     post:
