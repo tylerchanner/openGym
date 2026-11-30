@@ -74,6 +74,14 @@ Weekly sync (`.github/workflows/upstream-sync.yml`):
   the pull request come from the first job, so treat them as a guide and review the changes.
 - Protect `main` with a branch rule (Settings → Rules) that requires a pull request, so no
   workflow token can push to it directly.
+- GitHub runs scheduled workflows only from the default branch, so the weekly run starts once
+  this workflow is on `main`. Until the nutrition branch is merged into `main`, a run tests
+  upstream against the old `main`, without nutrition.
+- One-time GitHub settings on the fork: enable Actions (forks start with them off), and under
+  Settings → Actions → General → Workflow permissions tick "Allow GitHub Actions to create and
+  approve pull requests", or the publish job cannot open its pull request. Upstream's own
+  `mirror.yml` and release workflows need secrets this fork does not have; disable them in the
+  Actions tab if their failures are noise.
 - It opens one pull request into `main`, titled "Upstream sync <date>", or updates the open one.
   The body lists the upstream commits, the upstream files with fork edits that upstream changed in
   this range, and the result of each check.

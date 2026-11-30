@@ -32,9 +32,10 @@ So nutrition lives in **`DATA_DIR/nutrition/<uid>.sqlite`**, one file per profil
   mode and `synchronous = NORMAL` suit an SD card or SSD on a Pi.
 - **Migrations** are numbered SQL steps in `api/nutrition/migrations.js`. The file records its
   version in `PRAGMA user_version` and each step runs in its own transaction. Migrations only
-  ever add to the file and never touch `state-<uid>.json`.
+  ever add to the file and never touch `state-<uid>.json`. Migration 1 creates the tables below;
+  migration 2 adds `diary.serving_id`, so an entry logged by a serving remembers which one.
 - **Backups.** `./data` is still the whole backup. A consistent copy of a live database is taken
-  with `VACUUM INTO` (the backup endpoint and `scripts/nutrition-backup.mjs`), and JSON and CSV
+  with `VACUUM INTO` (the backup endpoint and `api/nutrition/backup-cli.mjs`, which ships in the api image), and JSON and CSV
   exports cover the open-format side.
 - **Account deletion** removes the file (one line in `removeAccount` in `api/server.js`).
 
@@ -75,7 +76,11 @@ CSRF check is upstream's own `csrfOk`. This keeps the upstream router diff to on
 
 The admin configures the AI once, in Admin → AI Coach. Nutrition reads the same settings
 (`api/coach/config.js`): the provider, base URL, model, extra headers and encrypted
-credential, so the key never reaches the browser. The Coach's HTTP adapters send text only and
+credential, so the key never reaches the browser. It follows the Coach's spending rules too: a
+personal credential is bound to the first profile that spends it, and nutrition calls count
+towards the Coach's server-wide daily cap, besides nutrition's own per-profile cap
+(`NUTRITION_AI_DAILY`) and at most two requests in flight per profile. Each call is reserved
+before the provider is asked, so parallel requests cannot slip past a cap. The Coach's HTTP adapters send text only and
 wrap every prompt in the Coach's system prompt. So `api/nutrition/ai.js` builds its own request
 bodies for the four HTTPS providers (Anthropic, OpenAI, Gemini, OpenAI-compatible) and adds
 image parts when a photo is sent.
@@ -109,7 +114,9 @@ Everything lives in `frontend/src/nutrition/`. The upstream files gain only thes
 - `components/Icon.jsx`: two icons (`food`, `basket`).
 
 The tab and the route appear only when `GET /api/config` (signed in) carries
-`nutrition: { on: true }`, which the server sends unless `NUTRITION=off`. It is not an entry in
+`nutrition: { on: true }`, which the server sends only when `NUTRITION=on`. It is off by
+default in code, so a server built from this tree answers `/api/config` exactly as upstream's
+does (upstream's own tests pin that answer); `docker-compose.nutrition.yml` switches it on. It is not an entry in
 upstream's Settings → Modules: that page needs copy for every module in all 19 locale packs, and
 upstream's own tests pin the exact list of modules and tabs. Gating on the server flag keeps
 those tests as they are, because they run without a server.
@@ -194,6 +201,10 @@ entry's quantity recomputes the totals from that entry's own snapshot.
 - Logging a saved food can deduct it from the pantry. This is set per profile under
   `stock.mode`: `off` (the default), `ask` (the app proposes deductions and you confirm) or
   `auto`.
+- **Logging a recipe serving** without a cooked batch takes that share of its ingredients, in
+  the same `ask` or `auto` mode. While a cooked batch of that recipe still has portions left,
+  logging the recipe takes nothing: the serving is assumed to come from the batch, whose
+  ingredients were already taken out.
 - **Preparing a recipe** (`recipes.prepare`) deducts its raw ingredients once and creates a
   `prepared` batch with N portions.
 - **Logging a portion of a prepared batch** reduces `portions_left` and never touches the raw

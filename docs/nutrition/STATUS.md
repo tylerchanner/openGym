@@ -1,42 +1,41 @@
 # Nutrition extension: development status
 
-Branch: `feature/nutrition-platform`, started from `upstream/main` (e4a68a94c). Nothing is merged,
-pushed or deployed.
+Branch: `feature/nutrition-platform`, started from `upstream/main` (e4a68a94c). Pushed to the
+fork; not merged into `main` and not deployed.
 
 ## Done and committed
 
-- Architecture, data model, API contract, privacy, deployment and upstream docs (this folder).
-- `api/nutrition/core/`: all nutrition arithmetic, shared by server and app. 27 tests pass.
+- Server side (`api/nutrition/`): one SQLite file per profile (`node:sqlite`), migrations 1 and
+  2, the RPC route, AI adapter with spending gates, barcode lookup, export and backup.
 - Frontend: every Food screen (Today, quick add, foods, barcode, label photos, assistant,
-  settings, recipes, pantry, meal plan, shopping, suggestions, insights). 133 tests pass with the
-  server mocked. `vite build`, `check-source-strings --strict` and `check-locales` pass.
-- Weekly upstream-sync workflow (read-only check job, separate publish job) and
-  `scripts/upstream-sync.sh`. Not yet run end to end.
-- `docker-compose.nutrition.yml` so the Pi uses this fork's own images.
+  settings, recipes, pantry, meal plan, shopping, suggestions, insights).
+- Opt-in switch: `NUTRITION=on` (set by `docker-compose.nutrition.yml`); off, the server answers
+  `/api/config` exactly as upstream does.
+- Weekly upstream-sync workflow and `scripts/upstream-sync.sh`; Pi deployment in
+  [PI_DEPLOY.md](PI_DEPLOY.md).
 
-## In progress, NOT committed
+## Verification (at 4903d1513; later commits change docs only)
 
-The server side (`api/nutrition/db.js`, migrations, ops, routes, AI adapter, barcode lookup,
-export/backup, `core/recommend.js`, tests, and edits to `api/server.js`, `api/Dockerfile`,
-`web/Dockerfile`, `api/openapi.yaml`, `.env.example`). The backend agent was stopped part way
-when the usage limit was reached. Its files are in the working tree as it left them and have not
-been reviewed or tested. **Without them the Food tab does not appear**, because it waits for the
-server to report `nutrition.on`.
+- Nutrition tests: api 125 of 125, frontend 163 of 163.
+- Clean LF checkout, full suites: api 1198 of 1209, frontend 10255 of 10266. Every failure also
+  fails on unmodified upstream on this Windows machine (Windows paths, file modes, sockets,
+  missing native build output). `History.grow` and `useStore.tabs-owner` time out only under
+  full-suite load and pass alone. `dockerfile-copy` and `color-mix-fallback` (which covers the
+  nutrition CSS) pass once their Windows path separators are normalised.
+- Generated-file checks, locales, source strings (strict) and `vite build` pass.
+- Live run against a real api and dev server with a mock AI: foods, diary, a recipe, pantry, a
+  prepared batch with its stock events, an AI-assisted log, a week plan and a shopping list.
+- Not run here: Docker builds and ARM64 runtime (Docker Desktop on the dev machine does not
+  start). Run PI_DEPLOY.md step 5 on the Pi.
 
-## Outstanding
+## Review findings
 
-1. Finish, review and test the server side; reconcile the frontend's API guesses (listed in the
-   two frontend agents' reports: suggest filter names, `stock.proposed` shape, `recipes.prepare`
-   result, `analytics.days` shape, shopping item counts).
-2. Stock "ask" confirmation after logging a recipe or a prepared portion; recipe photo deletion;
-   renaming shopping lists.
-3. Browser check at phone and desktop widths, both themes, against the real server.
-4. Independent review of persistence, stock deductions, AI validation and security.
-5. Final report.
+No material defects. Checked: session gate on every route, central CSRF check, per-profile file
+with a strict id in the path, migrations transactional and refusing a newer file, workout data
+untouched (nutrition never writes `state-<uid>.json`), AI output validated against schemas and
+re-resolved to the profile's own ids before anything is saved, API key kept on the server,
+photos size-capped, magic-byte checked and served sandboxed, barcode digits only to a fixed host
+with a timeout, prepared batches never deducting raw ingredients twice.
 
-## Test baseline (this Windows checkout)
-
-`core.autocrlf=true` makes some upstream tests fail before any change. In a clean LF checkout:
-api 1073 of 1084 pass (11 POSIX-only failures); frontend 10091 of 10101 pass. Suites
-`History.grow`, `health-sync`, `useStore.tabs-owner` fail only under full-suite load and pass
-when run alone.
+Known limits: four label photos at the 1.5 MB maximum exceed the 5 MB request cap (the app
+shrinks photos first); the upstream-sync workflow tests nutrition only once it is on `main`.

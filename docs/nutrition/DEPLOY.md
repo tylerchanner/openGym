@@ -141,7 +141,7 @@ What is sent is listed in [PRIVACY.md](PRIVACY.md).
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `NUTRITION` | on | `off` hides the Food area and turns the nutrition routes off |
+| `NUTRITION` | off in code, on in `docker-compose.nutrition.yml` | `on` shows the Food area; anything else hides it and the routes answer 404 |
 | `NUTRITION_AI_DAILY` | 150 | AI calls per profile per day |
 | `NUTRITION_OFF` | on | `off` stops barcode lookups at Open Food Facts |
 
