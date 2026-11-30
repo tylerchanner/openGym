@@ -1,8 +1,8 @@
-// Adding something to the meal plan: a recipe, a food, a portion of a cooked batch, or a note
-// that it is leftovers. Nothing here logs food: a plan entry is only an intention.
+// Adding something to the meal plan: a recipe, a food, a portion of a cooked batch, or leftovers
+// of a recipe (already cooked, so they need no shopping). Nothing here logs food: a plan entry is only an intention.
 import { useState } from 'react'
 import { useUI } from '../../store/useUI.js'
-import { MenuButton, NumberField, SearchField, Segmented, Stepper, TextField } from '../../components/ui.jsx'
+import { MenuButton, NumberField, SearchField, Segmented, Stepper } from '../../components/ui.jsx'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
 import { Empty, Field, errText, fmt, notify, unitOptions, unitsFor, useRpcData } from '../plan-kit.jsx'
@@ -16,7 +16,8 @@ export const entryPayload = e => {
   return rest
 }
 
-function RecipeTab({ onEntry }) {
+function RecipeTab({ onEntry: emit, leftover = false }) {
+  const onEntry = e => emit(leftover ? { ...e, leftover: true } : e)
   const [q, setQ] = useState('')
   const [sel, setSel] = useState(null)
   const [servings, setServings] = useState(1)
@@ -24,6 +25,7 @@ function RecipeTab({ onEntry }) {
   const choose = r => { setSel(r); onEntry({ recipeId: r.id, quantity: servings, unit: 'serving' }) }
   return <>
     <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={nt('Search recipes')} aria-label={nt('Search recipes')} />
+    {leftover && <p className="muted small">{nt('Pick the recipe you cooked earlier. Leftovers are not added to the shopping list.')}</p>}
     {list.error && <div className="nu-pl-error" role="alert">{list.error}</div>}
     {list.data && !list.data.length && <Empty>{nt('No recipe found.')}</Empty>}
     <ul className="nu-pl-plain nu-pl-scroll">
@@ -70,24 +72,19 @@ function BatchTab({ onEntry }) {
     {list.data && !batches.length && <Empty>{nt('No cooked batches with portions left. Prepare a recipe to make one.')}</Empty>}
     <ul className="nu-pl-plain">
       {batches.map(b => <li key={b.id}>
-        <button className={'nu-pl-card nu-pl-tap' + (sel?.id === b.id ? ' on' : '')} aria-pressed={sel?.id === b.id} onClick={() => { setSel(b); onEntry({ preparedId: b.id, quantity: portions, unit: 'serving' }) }}>
+        <button className={'nu-pl-card nu-pl-tap' + (sel?.id === b.id ? ' on' : '')} aria-pressed={sel?.id === b.id} onClick={() => { setSel(b); onEntry({ preparedId: b.id, quantity: portions, unit: 'portion' }) }}>
           <span className="nu-pl-row-main"><span className="nu-pl-title">{b.name}</span>
             <span className="small muted">{nt('{0} portions left', fmt(b.portionsLeft, 2))}</span></span>
         </button>
       </li>)}
     </ul>
     {sel && <Field label={nt('Portions')} group>
-      <Stepper value={portions} min={0.5} max={sel.portionsLeft} step={0.5} ariaLabel={nt('portions')} onChange={v => { setPortions(v); onEntry({ preparedId: sel.id, quantity: v, unit: 'serving' }) }} />
+      <Stepper value={portions} min={0.5} max={sel.portionsLeft} step={0.5} ariaLabel={nt('portions')} onChange={v => { setPortions(v); onEntry({ preparedId: sel.id, quantity: v, unit: 'portion' }) }} />
     </Field>}
   </>
 }
 
-function LeftoverTab({ onEntry }) {
-  const [note, setNote] = useState('')
-  return <Field label={nt('What are you eating?')} hint={nt('For example "Leftover chicken pasta". It is kept as a reminder and has no numbers.')}>
-    <TextField value={note} placeholder={nt('Leftover chicken pasta')} onChange={e => { setNote(e.target.value); onEntry(e.target.value.trim() ? { leftover: true, note: e.target.value.trim() } : null) }} />
-  </Field>
-}
+const LeftoverTab = ({ onEntry }) => <RecipeTab onEntry={onEntry} leftover />
 
 const TABS = { recipe: RecipeTab, food: FoodTab, batch: BatchTab, leftover: LeftoverTab }
 

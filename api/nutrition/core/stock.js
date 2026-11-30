@@ -58,6 +58,20 @@ export function onHand(food, batches, today = null) {
   return { have: round(have, 1), untracked };
 }
 
+/**
+ * One stock line, for a food and the deductions made (or proposed) from its pantry rows: what the
+ * person reads ("Chicken breast fillets: 500 g"). amount is g/ml (the food's basis), null when a
+ * row's unit has no known size.
+ */
+export function stockLine(food, deductions) {
+  let amount = 0, known = deductions.length > 0;
+  for (const d of deductions) {
+    const per = basePerUnit(d.unit, food);
+    if (per == null) known = false; else amount += Math.abs(d.delta) * per;
+  }
+  return { foodId: food.id, name: food.name, basis: food.basis, amount: known ? round(amount, 1) : null };
+}
+
 /** Low stock: below its minimum level, or marked low/out. Expiring: within `days` of today. */
 export function stockAlerts(batches, foodsById, today, days = 3) {
   const soon = new Date(today + 'T12:00:00Z'); soon.setUTCDate(soon.getUTCDate() + days);

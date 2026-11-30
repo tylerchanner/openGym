@@ -8,10 +8,9 @@ import Macros from './Macros.jsx'
 
 export function describeEntry(e) {
   const q = e.quantity
-  const name = e.name || (e.leftover ? e.note : '') || (e.recipeId ? nt('A recipe') : e.preparedId ? nt('A cooked batch') : nt('A food'))
+  const name = e.name || (e.recipeId ? nt('A recipe') : e.preparedId ? nt('A cooked batch') : nt('A food'))
   let amount = ''
-  if (e.leftover && !e.recipeId) amount = nt('Leftovers')
-  else if (e.recipeId) amount = q == null ? '' : q === 1 ? nt('1 serving') : nt('{0} servings', fmt(q, 2))
+  if (e.recipeId) amount = (e.leftover ? nt('Leftovers') + ', ' : '') + (q == null ? '' : q === 1 ? nt('1 serving') : nt('{0} servings', fmt(q, 2)))
   else if (e.preparedId) amount = q == null ? '' : q === 1 ? nt('1 portion') : nt('{0} portions', fmt(q, 2))
   else amount = qtyText(q, e.unit)
   return { name, amount }

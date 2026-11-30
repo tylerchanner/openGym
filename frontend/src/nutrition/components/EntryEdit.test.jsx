@@ -8,7 +8,7 @@ import { useUI } from '../../store/useUI.js'
 import { cleanup, click, flush, MEALS, routes, SHAKE, T, text, topSheet } from '../testkit.jsx'
 import { choiceOf, openEntryEdit } from './EntryEdit.jsx'
 
-const ENTRY = { id: 'e1', date: '2026-11-29', meal: 'snacks', groupId: 'g1', foodId: 'f1', name: 'Protein shake', brand: 'Whey Co', quantity: 1, unit: 'serving', amount: 30, portionLabel: '1 scoop', per100: SHAKE.per100, totals: T(120, 24, 2.4, 1.8), estimated: false }
+const ENTRY = { id: 'e1', date: '2026-11-29', meal: 'snacks', groupId: 'g1', foodId: 'f1', name: 'Protein shake', brand: 'Whey Co', quantity: 1, unit: 'serving', servingId: 's1', amount: 30, portionLabel: '1 scoop', per100: SHAKE.per100, totals: T(120, 24, 2.4, 1.8), estimated: false }
 const open = async (entry = ENTRY, groupCount = 1) => { openEntryEdit(entry, { meals: MEALS, groupCount }); const s = topSheet(); await flush(); return s }
 
 beforeEach(() => {
@@ -21,7 +21,10 @@ afterEach(cleanup)
 describe('EntryEdit', () => {
   it('recognises the serving an entry was logged with', () => {
     expect(choiceOf(ENTRY, SHAKE)).toEqual({ key: 's:s1', qty: 1 })
-    expect(choiceOf({ ...ENTRY, unit: 'g', quantity: 45, portionLabel: '45 g' }, SHAKE)).toEqual({ key: 'base', qty: 45 })
+    expect(choiceOf({ ...ENTRY, unit: 'g', quantity: 45, servingId: null, portionLabel: '45 g' }, SHAKE)).toEqual({ key: 'base', qty: 45 })
+    // by id, not by the label: "big scoop" contains "scoop"
+    const two = { ...SHAKE, servings: [{ id: 's1', name: 'scoop', amount: 30, variable: false }, { id: 's2', name: 'big scoop', amount: 45, variable: false }] }
+    expect(choiceOf({ ...ENTRY, servingId: 's2', portionLabel: '1 big scoop' }, two)).toEqual({ key: 's:s2', qty: 1 })
   })
 
   it('changing the amount sends the new quantity, unit and serving; the server recomputes the totals', async () => {

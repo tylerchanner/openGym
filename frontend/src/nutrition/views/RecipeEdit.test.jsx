@@ -71,7 +71,8 @@ describe('RecipeEdit', () => {
     mocks.rpc = rpcTable(table({
       'recipes.prepare': {
         prepared: { id: 'p1', name: 'Chicken pasta', portionsTotal: 4, portionsLeft: 4, perPortion: { kcal: 400, protein: 38, carbs: 50, fat: 6 } },
-        stock: { applied: [{ pantryId: 'a', name: 'Chicken breast', delta: -500, unit: 'g' }], proposed: [], shortfall: [{ name: 'Pasta', missing: 100, unit: 'g' }] },
+        // the server's lines (api/test/nutrition-shapes.test.js): every one names its food
+        stock: { applied: [{ preparedId: 'p1', pantryId: 'a', delta: -500, unit: 'g', foodId: 'f1', name: 'Chicken breast fillets', basis: 'g', amount: 500 }], proposed: [], shortfall: [{ foodId: 'f2', name: 'Pasta', short: 100, unit: 'g' }] },
       },
     }))
     const { el } = await open()
@@ -82,7 +83,8 @@ describe('RecipeEdit', () => {
     const text = sheet.textContent
     expect(text).toContain('4 portions')
     expect(text).toContain('Taken out of the pantry')
-    expect(text).toContain('Chicken breast: 500 g')
+    expect(text).toContain('Chicken breast fillets: 500 g')
+    expect(text).not.toContain('An ingredient')
     expect(text).toContain('Not enough in the pantry')
     expect(text).toContain('Pasta: 100 g')
   })

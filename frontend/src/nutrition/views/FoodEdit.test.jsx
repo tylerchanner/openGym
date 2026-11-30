@@ -14,7 +14,7 @@ import FoodEdit from './FoodEdit.jsx'
 const DRAFT = {
   name: 'Crunchy granola', brand: 'Sunny', barcode: '5000000000017', basis: 'g', packageSize: 500, source: 'barcode',
   per100: { kcal: 450, protein: 9, carbs: 62, fat: 17, satFat: null, fibre: null, sugars: 20, salt: 0.1 },
-  serving: { name: 'bowl', amount: 40 },
+  servings: [{ id: null, name: 'bowl', amount: 40, variable: false }],   // a Draft's servings, as the server sends them
   estimated: ['kcal'], missing: ['satFat', 'fibre'], warnings: ['kJ and kcal disagree: 1700 kJ is about 406 kcal, the label says 450'],
 }
 const saveCall = () => rpc.mock.calls.find(c => c[0] === 'foods.save')

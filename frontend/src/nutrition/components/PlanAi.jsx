@@ -5,7 +5,7 @@ import { useUI } from '../../store/useUI.js'
 import { Check, TextArea } from '../../components/ui.jsx'
 import { rpc, rpcAi } from '../api.js'
 import { nt } from '../i18n.js'
-import { errText, fmt, notify } from '../plan-kit.jsx'
+import { errText, fmt, notify, showDate } from '../plan-kit.jsx'
 import { entryPayload } from './PlanAdd.jsx'
 import { describeEntry } from './PlanDay.jsx'
 
@@ -48,7 +48,7 @@ function AiSheet({ from, to, mealName, onSaved, shut }) {
         return <li key={i} className="nu-pl-row">
           <Check checked={!!picked[i]} onChange={v => setPicked(p => ({ ...p, [i]: v }))} label={nt('Include {0}', d.name)} />
           <span className="nu-pl-row-main"><span className="nu-pl-title">{d.name}</span>
-            <span className="muted small">{e.date} · {mealName(e.meal)} · {d.amount}{e.totals?.kcal != null ? ' · ' + fmt(e.totals.kcal) + ' kcal' : ''}</span></span>
+            <span className="muted small">{showDate(e.date)} · {mealName(e.meal)} · {d.amount}{e.totals?.kcal != null ? ' · ' + fmt(e.totals.kcal) + ' kcal' : ''}</span></span>
         </li>
       })}
     </ul>
@@ -61,7 +61,7 @@ function AiSheet({ from, to, mealName, onSaved, shut }) {
   </div>
   return <div className="nu-pl-sheet">
     <h3>{nt('Generate with AI')}</h3>
-    <p className="muted small">{nt('The assistant picks from your saved recipes and foods for {0} to {1}. You confirm each meal before it is saved.', from, to)}</p>
+    <p className="muted small">{nt('The assistant picks from your saved recipes and foods for {0} to {1}. You confirm each meal before it is saved.', showDate(from), showDate(to))}</p>
     <TextArea rows={3} value={text} aria-label={nt('Anything to bear in mind')} placeholder={nt('Anything to bear in mind? For example: batch cook on Sunday, quick dinners on gym days.')} onChange={e => setText(e.target.value)} />
     {error && <div className="nu-pl-error" role="alert">{error}</div>}
     <div className="nu-pl-actions">

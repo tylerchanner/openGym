@@ -1,7 +1,7 @@
 /* Recipes, and preparing a batch of one. Every number comes from core/recipe.js. */
 import { UNITS, amountOf } from './core/nutrients.js';
 import { recipeNutrition, scaleRecipe } from './core/recipe.js';
-import { planDeductions } from './core/stock.js';
+import { planDeductions, stockLine } from './core/stock.js';
 import { fold } from './core/match.js';
 import { tx } from './db.js';
 import { bad, notFound, conflict, plain, str, numv, bool, oneOf, arr, id as idv, date, newId, unj, j, b } from './common.js';
@@ -178,12 +178,12 @@ export function prepareRecipe(db, args, now, { stockMode, today }) {
     for (const p of plans) {
       if (p.shortfall > 0 && !p.untracked) stock.shortfall.push({ foodId: p.food.id, name: p.food.name, short: p.shortfall, unit: p.food.basis });
       if (!p.deductions.length) continue;
-      if (mode === 'ask') { stock.proposed.push({ preparedId: pid, foodId: p.food.id, name: p.food.name, deductions: p.deductions, shortfall: p.shortfall }); continue; }
+      if (mode === 'ask') { stock.proposed.push({ preparedId: pid, ...stockLine(p.food, p.deductions), deductions: p.deductions, shortfall: p.shortfall }); continue; }
       for (const d of p.deductions) {
         const delta = bumpPantry(db, d.pantryId, d.delta, now);
         if (delta === 0) continue;
         recordEvent(db, { kind: 'prepare', pantryId: d.pantryId, preparedId: pid, delta, unit: d.unit }, now);
-        stock.applied.push({ pantryId: d.pantryId, delta, unit: d.unit });
+        stock.applied.push({ preparedId: pid, pantryId: d.pantryId, delta, unit: d.unit, ...stockLine(p.food, [{ delta, unit: d.unit }]) });
       }
     }
   });

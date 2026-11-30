@@ -69,15 +69,5 @@ export function buildInsights({ days, planned = [], settings, S, from, to }) {
 
 export const rangeNote = () => nt('These are patterns in your own log, not proof of what causes what. Days you did not log are left blank and are not counted in any average.')
 
-/**
- * analytics.days is "diary.range plus planned": an object with the days and the planned totals.
- * Read leniently, since an array of days (optionally with `planned` rows or a per-day `planned`) is
- * the other natural shape.
- */
-export function splitAnalytics(data) {
-  if (Array.isArray(data)) {
-    const planned = Array.isArray(data.planned) ? data.planned : data.filter(r => r.planned).map(r => ({ date: r.date, totals: r.planned.totals || r.planned }))
-    return { days: data, planned }
-  }
-  return { days: data?.days || data?.diary || data?.range || [], planned: data?.planned || [] }
-}
+/** analytics.days answers { days: [{ date, count, totals }], planned: [{ date, totals }] }. */
+export const splitAnalytics = data => ({ days: data?.days || [], planned: data?.planned || [] })

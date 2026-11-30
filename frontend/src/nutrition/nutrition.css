@@ -134,7 +134,9 @@
 .nu-tool{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:8px 10px;border-radius:var(--r);background:var(--surface);color:var(--label);font-size:var(--fs-subhead);text-align:center}
 .nu-tool:active{background:var(--surface-2)}
 .nu-recent{margin-bottom:14px}
-.nu-recent .chip{text-transform:none}
+/* Upstream's .chip capitalises every word ("Under 20 Min"). Food text is sentence case. Only class
+   names that belong to Food (page roots and sheets), so no upstream element can match. */
+:is(.nu-today,.nu-foods,.nu-foodedit,.nu-assistant,.nu-settings,.nu-pl-page,.nu-pl-sheet,.sheet-body) .chip{text-transform:none}
 .nu-meal{margin:0 0 18px}
 .nu-meal-head{display:flex;align-items:center;gap:8px;min-height:44px}
 .nu-meal-head .nu-h2{margin:0}

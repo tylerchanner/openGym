@@ -29,6 +29,15 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 
+describe('what is sent to the AI', () => {
+  it('says it in a sentence from the server, not by pointing at a file nobody can open', async () => {
+    const host = mount(<Assistant />)
+    await flush()
+    expect(text(host)).toContain('Your sentence and a few matching food names. Photos of a meal give rough estimates only.')
+    expect(text(host)).not.toContain('PRIVACY.md')
+  })
+})
+
 describe('the confirmation list for a logged sentence', () => {
   it('ticks the matched item with the server totals; the rest wait for a decision', async () => {
     const onConfirm = vi.fn()

@@ -105,6 +105,16 @@ export function remapServing(item, saved) {
   return { ...item, servingId: saved.servings?.[i]?.id }
 }
 
+// ---- stock lines the server returns (recipes.prepare, diary.add)
+
+/** The amount of a stock line: "500 g" (the g/ml when known, else what was short, else the pantry's own unit). */
+export function stockAmount(d) {
+  const q = d.amount != null ? [d.amount, d.basis] : d.short != null ? [d.short, d.unit] : d.delta != null ? [Math.abs(d.delta), d.unit] : null
+  return q ? round(q[0], 2) + (q[1] ? ' ' + q[1] : '') : ''
+}
+/** One stock line: "Chicken breast fillets: 500 g". */
+export const stockText = d => d.name + (stockAmount(d) ? ': ' + stockAmount(d) : '')
+
 // ---- diary entry -> LogItem (templates, repeats)
 
 export function entryToItem(e) {
@@ -141,13 +151,8 @@ export async function compressPhoto(file, edge = 1280, quality = 0.82) {
 
 // ---- drafts (a label read by the AI, an Open Food Facts product, a typed-in start)
 
-/** A draft's servings as a Food has them. A label or Open Food Facts gives one serving at most. */
-export function draftServings(d) {
-  if (d?.servings?.length) return d.servings.map(s => ({ ...(s.id ? { id: s.id } : {}), name: s.name || 'serving', amount: s.amount ?? null, variable: !!s.variable }))
-  if (d?.serving?.amount > 0) return [{ name: d.serving.name || 'serving', amount: d.serving.amount, variable: false }]
-  if (d?.servingSize > 0) return [{ name: d.servingName || 'serving', amount: d.servingSize, variable: false }]
-  return []
-}
+/** A draft food's servings as a Food has them (the server's Draft always has a `servings` list). */
+export const draftServings = d => (d?.servings || []).map(s => ({ ...(s.id ? { id: s.id } : {}), name: s.name || 'serving', amount: s.amount ?? null, variable: !!s.variable }))
 
 /** The serving a table shows next to per 100: the first one with a weight. */
 export const tableServing = d => draftServings(d).find(s => s.amount > 0) || null

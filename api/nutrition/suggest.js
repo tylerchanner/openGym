@@ -21,7 +21,7 @@ function cleanFilters(f) {
   if (f.maxMinutes != null) out.maxMinutes = numv(f.maxMinutes, 'filters.maxMinutes', { max: 1440, gt: 0 });
   if (f.exclude != null) out.exclude = words(f.exclude, 'filters.exclude');
   if (f.include != null) out.include = words(f.include, 'filters.include');
-  for (const k of ['readyNow', 'portable']) if (f[k] != null) out[k] = bool(f[k], `filters.${k}`);
+  for (const k of ['readyNow', 'portable', 'highProtein']) if (f[k] != null) out[k] = bool(f[k], `filters.${k}`);
   if (f.batchDays != null) out.batchDays = numv(f.batchDays, 'filters.batchDays', { max: 14, gt: 0 });
   return out;
 }
@@ -31,7 +31,7 @@ function mergeFilters(fromAi, mine) {
   const out = { ...mine };
   if (fromAi.maxMinutes > 0 && out.maxMinutes == null) out.maxMinutes = fromAi.maxMinutes;
   if (fromAi.batchDays > 0 && out.batchDays == null) out.batchDays = fromAi.batchDays;
-  for (const k of ['readyNow', 'portable']) if (fromAi[k] === true && out[k] == null) out[k] = true;
+  for (const k of ['readyNow', 'portable', 'highProtein']) if (fromAi[k] === true && out[k] == null) out[k] = true;
   for (const k of ['exclude', 'include']) if (fromAi[k]?.length) out[k] = [...new Set([...(out[k] || []), ...fromAi[k].map(w => String(w).slice(0, 40))])].slice(0, 10);
   return out;
 }

@@ -75,7 +75,7 @@ describe('entries as log items (templates and repeats)', () => {
 
 describe('what foods.save is sent', () => {
   it('keeps unknown nutrients null, drops empty servings and bookkeeping', () => {
-    const f = foodFromDraft({ name: ' Oats ', per100: { kcal: 370 }, serving: { name: 'bowl', amount: 40 }, estimated: ['kcal'], warnings: ['x'], useCount: 9 })
+    const f = foodFromDraft({ name: ' Oats ', per100: { kcal: 370 }, servings: [{ id: null, name: 'bowl', amount: 40, variable: false }], estimated: ['kcal'], warnings: ['x'], useCount: 9 })
     expect(f.per100.fibre).toBeNull()
     const p = foodPayload({ ...f, servings: [...f.servings, { name: '  ', amount: 1 }] })
     expect(p.name).toBe('Oats')

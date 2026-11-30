@@ -12,6 +12,7 @@ import { openPlanAi } from '../components/PlanAi.jsx'
 import PlanDay, { describeEntry } from '../components/PlanDay.jsx'
 import { openMenu, planConfirm } from '../components/PlanSheets.jsx'
 import { askWhen } from '../components/PlanWhen.jsx'
+import { offerStock } from '../components/logging.jsx'
 import { dayTypeOf } from '../day-type.js'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
@@ -37,7 +38,10 @@ export default function MealPlan() {
     setBusy(true); setError(null)
     try { const r = await fn(); if (msg) notify(msg); return r } catch (e) { setError(errText(e)); return undefined } finally { setBusy(false) }
   }
-  const log = async e => { if (await run(() => rpc('plan.log', { id: e.id }), nt('Logged {0}.', describeEntry(e).name)) !== undefined) plan.reload() }
+  const log = async e => {
+    const r = await run(() => rpc('plan.log', { id: e.id }), nt('Logged {0}.', describeEntry(e).name))
+    if (r !== undefined) { offerStock(r); plan.reload() }
+  }
   const move = async e => {
     const to = await askWhen({ title: nt('Move to'), date: e.date, meal: e.meal, confirm: nt('Move') })
     if (to && (to.date !== e.date || to.meal !== e.meal) && await run(() => rpc('plan.move', { id: e.id, ...to })) !== undefined) plan.reload()

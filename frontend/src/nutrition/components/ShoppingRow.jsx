@@ -6,7 +6,7 @@ import Icon from '../../components/Icon.jsx'
 import { NumberField, Stepper, TextField } from '../../components/ui.jsx'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
-import { maybeHave, packText } from '../plan-shopping.js'
+import { packText } from '../plan-shopping.js'
 import { Field, errText, money } from '../plan-kit.jsx'
 import { planConfirm } from './PlanSheets.jsx'
 
@@ -17,10 +17,10 @@ export default function ShoppingRow({ item, currency, onToggle, onEdit }) {
       <span className="nu-pl-tick" aria-hidden="true">{item.checked && <Icon name="check" />}</span>
       <span className="nu-pl-row-main">
         <span className="nu-pl-title">{item.name}</span>
-        {(sub || maybeHave(item)) && <span className="small muted">
-          {sub}{maybeHave(item) && <span className="nu-pl-badge warn">{nt('Maybe have')}</span>}
+        {(sub || item.maybeHave) && <span className="small muted">
+          {sub}{item.maybeHave && <span className="nu-pl-badge warn">{nt('Maybe have')}</span>}
         </span>}
-        {item.note && !maybeHave(item) && <span className="small muted">{item.note}</span>}
+        {item.note && !item.maybeHave && <span className="small muted">{item.note}</span>}
       </span>
       {item.price != null && <span className="nu-pl-price">{money(item.price, currency)}</span>}
     </button>

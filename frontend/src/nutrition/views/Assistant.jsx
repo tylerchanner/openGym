@@ -12,6 +12,7 @@ import { useRpc } from '../hooks.js'
 import { nt } from '../i18n.js'
 import { addDays, compressPhoto, defaultMeal, mealName, msg, todayISO } from '../util.js'
 import { DetailHeader } from '../components/Header.jsx'
+import NuLabel from '../components/NuLabel.jsx'
 import { ProposalList, MealEstimateList } from '../components/AiConfirm.jsx'
 import { copied, logItems } from '../components/logging.jsx'
 import { openQuickAdd } from '../components/QuickAdd.jsx'
@@ -86,18 +87,18 @@ export default function Assistant() {
 
     {!off && <section className="card nu-form" aria-labelledby="as-ask">
       <h2 id="as-ask" className="nu-h2">{nt('What did you have?')}</h2>
-      <label className="nu-label nu-sr-label">{nt('Describe your meal')}
+      <NuLabel className="nu-sr-label" label={nt('Describe your meal')}>
         <TextArea value={text} onChange={e => setText(e.target.value)} maxLength={1000}
           placeholder={nt('I had 150 g of chicken breast, 100 g of pasta and 30 g of cheddar. Or: log the same lunch I had yesterday.')} />
-      </label>
+      </NuLabel>
       <div className="nu-edit-row">
         <DateField compact value={date} onChange={d => d && setDate(d)} label={nt('Day')} />
         <MenuButton title={nt('Meal')} value={meal} options={mealOpts.length ? mealOpts : [{ value: meal, label: mealName(meals, meal) }]} onChange={setMealPick} />
       </div>
-      <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={askPhoto} />
+      <input ref={photo} type="file" accept="image/*" capture="environment" hidden aria-label={nt('Photo of a meal')} onChange={askPhoto} />
       <button className="btn primary" disabled={busy || !text.trim()} onClick={ask}>{busy ? nt('Thinking...') : nt('Work it out')}</button>
       <button className="btn tinted" disabled={busy} onClick={() => photo.current?.click()}><Icon name="camera" /><span>{nt('Photo of a meal')}</span></button>
-      <p className="muted small">{nt('What is sent to the AI is listed in docs/nutrition/PRIVACY.md. Photos of a meal give rough estimates only.')}</p>
+      <p className="muted small">{ai.data?.sends} {nt('Photos of a meal give rough estimates only.')}</p>
     </section>}
 
     <div aria-live="polite">
@@ -123,8 +124,8 @@ export default function Assistant() {
 
     {!off && <details className="card nu-details">
       <summary>{nt('Create a recipe from a description')}</summary>
-      <label className="nu-label">{nt('Describe the recipe: the ingredients with amounts, and how many it makes')}
-        <TextArea value={recipeText} onChange={e => setRecipeText(e.target.value)} maxLength={2000} /></label>
+      <NuLabel label={nt('Describe the recipe: the ingredients with amounts, and how many it makes')}>
+        <TextArea value={recipeText} onChange={e => setRecipeText(e.target.value)} maxLength={2000} /></NuLabel>
       <button className="btn tinted" disabled={busy || !recipeText.trim()} onClick={makeRecipe}>{nt('Draft the recipe')}</button>
       <p className="muted small">{nt('You get a draft to check and edit. Nothing is saved until you save it.')}</p>
     </details>}

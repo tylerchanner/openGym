@@ -24,7 +24,7 @@ export default function PhotoSlot({ kind, label, id, onChange }) {
   return <div className="nu-photoslot">
     <div className="nu-label-text">{label}</div>
     <Photo id={id} alt={label} />
-    <input ref={input} type="file" accept="image/*" hidden onChange={pick} />
+    <input ref={input} type="file" accept="image/*" hidden aria-label={label} onChange={pick} />
     <div className="nu-inline">
       <button type="button" className="btn tinted sm" disabled={busy} onClick={() => input.current?.click()}><Icon name="camera" /><span>{id ? nt('Replace') : nt('Add a photo')}</span></button>
       {id && <button type="button" className="btn plain sm" disabled={busy} onClick={() => onChange(null)}>{nt('Remove')}</button>}

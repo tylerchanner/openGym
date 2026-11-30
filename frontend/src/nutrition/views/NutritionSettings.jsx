@@ -10,6 +10,7 @@ import { useRpc } from '../hooks.js'
 import { nt } from '../i18n.js'
 import { DEFAULT_MEALS, msg } from '../util.js'
 import { DetailHeader } from '../components/Header.jsx'
+import NuLabel from '../components/NuLabel.jsx'
 import ChipInput from '../components/ChipInput.jsx'
 
 const TARGETS = [['kcal', 'Calories', 'kcal'], ['protein', 'Protein', 'g'], ['carbs', 'Carbs', 'g'], ['fat', 'Fat', 'g'], ['fibre', 'Fibre', 'g']]
@@ -85,8 +86,8 @@ export default function NutritionSettings() {
       {tgSets.map(([set, title]) => <fieldset key={set} className="nu-fieldset">
         <legend>{title}</legend>
         <div className="nu-grid3">
-          {TARGETS.map(([k, label, unit]) => <label key={k} className="nu-label">{nt(label)} <span className="muted">{unit}</span>
-            <NumberField className="field" nullable value={f.targets[set][k] ?? null} onChange={v => setTarget(set, k, v)} /></label>)}
+          {TARGETS.map(([k, label, unit]) => <NuLabel key={k} label={<>{nt(label)} <span className="muted">{unit}</span></>}>
+            <NumberField className="field" nullable value={f.targets[set][k] ?? null} onChange={v => setTarget(set, k, v)} /></NuLabel>)}
         </div>
       </fieldset>)}
       <div className="nu-switchrow"><span id="ns-ex">{nt('Add exercise calories to my allowance')}</span>
@@ -120,8 +121,8 @@ export default function NutritionSettings() {
       <ChipInput label={nt('Foods you like')} values={f.preferences.likes} onChange={pick('likes')} />
       <ChipInput label={nt('Foods you dislike')} values={f.preferences.dislikes} onChange={pick('dislikes')} />
       <ChipInput label={nt('Foods to avoid')} values={f.preferences.avoid} onChange={pick('avoid')} />
-      <label className="nu-label">{nt('Anything else')}<TextArea value={f.preferences.notes || ''} onChange={e => pick('notes')(e.target.value)} maxLength={500} /></label>
-      <label className="nu-label nu-w140">{nt('Meals a day')}<NumberField className="field" decimal={false} nullable value={f.preferences.mealsPerDay} onChange={pick('mealsPerDay')} /></label>
+      <NuLabel label={nt('Anything else')}><TextArea value={f.preferences.notes || ''} onChange={e => pick('notes')(e.target.value)} maxLength={500} /></NuLabel>
+      <NuLabel className="nu-w140" label={nt('Meals a day')}><NumberField className="field" decimal={false} nullable value={f.preferences.mealsPerDay} onChange={pick('mealsPerDay')} /></NuLabel>
       <div className="nu-switchrow"><span id="ns-hp">{nt('Favour high-protein suggestions')}</span>
         <Switch aria-labelledby="ns-hp" checked={!!f.preferences.highProtein} onChange={pick('highProtein')} /></div>
     </section>
@@ -148,7 +149,7 @@ export default function NutritionSettings() {
 
     <section className="card nu-form" aria-labelledby="ns-c">
       <h2 id="ns-c" className="nu-h2">{nt('Currency')}</h2>
-      <label className="nu-label nu-w140">{nt('Currency code')}<TextField value={f.currency} onChange={e => upd(s => { s.currency = e.target.value.toUpperCase().slice(0, 3); return s })} maxLength={3} /></label>
+      <NuLabel className="nu-w140" label={nt('Currency code')}><TextField value={f.currency} onChange={e => upd(s => { s.currency = e.target.value.toUpperCase().slice(0, 3); return s })} maxLength={3} /></NuLabel>
     </section>
 
     <div className="nu-foot" aria-live="polite">

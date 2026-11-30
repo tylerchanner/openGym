@@ -27,13 +27,14 @@ export default function RecipeEdit() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const tried = useRef(new Set())
+  const stale = useRef([])   // photos replaced or removed in the editor: deleted once the recipe is saved without them
 
   const load = () => {
     setError(null)
     const draft = loc.state?.draft
     if (isNew) {
       setRecipe(draft ? toEditable(draft) : emptyRecipe())
-      setUnmatched(draft?.unmatched || loc.state?.unmatched || [])
+      setUnmatched(loc.state?.unmatched || [])
       setDirty(!!draft)
       return
     }
@@ -54,7 +55,10 @@ export default function RecipeEdit() {
     loadFoods(recipe, foodsById).then(f => setFoods(m => ({ ...m, ...f })))
   }, [recipe, foodsById])
 
-  const set = patch => { setRecipe(r => ({ ...r, ...patch })); setDirty(true) }
+  const set = patch => {
+    if ('photo' in patch && recipe.photo && recipe.photo !== patch.photo) stale.current.push(recipe.photo)
+    setRecipe(r => ({ ...r, ...patch })); setDirty(true)
+  }
   const known = f => setFoods(m => (m[f.id] ? m : { ...m, [f.id]: f }))
 
   const save = async () => {
@@ -63,6 +67,8 @@ export default function RecipeEdit() {
     try {
       const saved = await rpc('recipes.save', { recipe: toPayload(recipe) })
       setRecipe(toEditable(saved)); setDirty(false)
+      for (const p of new Set(stale.current)) if (p !== saved.photo) rpc('photos.delete', { id: p }).catch(() => {})
+      stale.current = []
       notify(nt('Recipe saved.'))
       if (isNew) nav('/food/recipes/' + saved.id, { replace: true })
       return saved

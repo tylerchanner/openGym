@@ -9,11 +9,10 @@ import { FoodHeader, SectionNav } from '../components/Header.jsx'
 import { planConfirm } from '../components/PlanSheets.jsx'
 import { pickShoppingList } from '../components/ShoppingPick.jsx'
 import { useUI } from '../../store/useUI.js'
+import { fmtDateRange } from '../../lib/format.js'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
 import { Block, Empty, ErrorLine, Field, Loading, addDays, attempt, errText, mondayOf, notify, todayISO, useRpcData } from '../plan-kit.jsx'
-
-export const itemCount = l => l.itemCount ?? l.count ?? l.items?.length ?? null
 
 function NewList({ onCreated, shut }) {
   const [name, setName] = useState('')
@@ -46,7 +45,7 @@ export default function Shopping() {
   const generate = async () => {
     setBusy(true); setError(null)
     try {
-      const r = await rpc('shopping.generate', { from, to })
+      const r = await rpc('shopping.generate', { from, to, name: nt('Shopping for {0}', fmtDateRange(from, to, false)) })
       nav('/food/shopping/' + r.list.id, { state: { covered: r.covered || [], problems: r.problems || [] } })
     } catch (e) { setError(errText(e)); setBusy(false) }
   }
@@ -73,7 +72,7 @@ export default function Shopping() {
         <button className="nu-pl-card nu-pl-tap" onClick={() => nav('/food/shopping/' + l.id)}>
           <span className="nu-pl-row-main">
             <span className="nu-pl-title">{l.name}</span>
-            <span className="muted small">{itemCount(l) != null ? (itemCount(l) === 1 ? nt('1 item') : nt('{0} items', itemCount(l))) : ''}{l.reusable ? (itemCount(l) != null ? ' · ' : '') + nt('reusable') : ''}</span>
+            <span className="muted small">{l.itemCount === 1 ? nt('1 item') : nt('{0} items', l.itemCount)}{l.reusable ? ' · ' + nt('reusable') : ''}</span>
           </span>
           <Icon name="chevronRight" />
         </button>

@@ -7,7 +7,7 @@ import Icon from '../../components/Icon.jsx'
 import { NumberField, Stepper, TextField } from '../../components/ui.jsx'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
-import { Field, STATE_LABEL, errText, expiryInfo, locationLabel, notify, qtyText, todayISO } from '../plan-kit.jsx'
+import { Field, STATE_LABEL, errText, expiryInfo, locationLabel, notify, qtyText, showDate, todayISO } from '../plan-kit.jsx'
 import { LocationChips } from './PantryAdd.jsx'
 import { planConfirm } from './PlanSheets.jsx'
 
@@ -33,7 +33,7 @@ export function BatchRow({ item, onOpen, today }) {
         </span>
         <span className="nu-pl-meta small">
           {exp && <span className={'nu-pl-flag ' + exp.tone}>{exp.text}</span>}
-          {item.opened && <span className="muted">{nt('Opened {0}', item.opened)}</span>}
+          {item.opened && <span className="muted">{nt('Opened {0}', showDate(item.opened))}</span>}
         </span>
       </span>
       <Icon name="chevronRight" />
@@ -58,7 +58,7 @@ function Batch({ item, onChanged, shut }) {
   const adjust = args => run(() => rpc('pantry.adjust', { id: item.id, ...args }))
   return <div className="nu-pl-sheet">
     <h3>{name}</h3>
-    <p className="muted small">{locationLabel(item.location)}{item.purchased ? ' · ' + nt('bought {0}', item.purchased) : ''}</p>
+    <p className="muted small">{locationLabel(item.location)}{item.purchased ? ' · ' + nt('bought {0}', showDate(item.purchased)) : ''}</p>
 
     {tracked && <>
       <Field label={nt('How much is left')} group>

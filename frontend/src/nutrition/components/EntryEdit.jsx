@@ -16,13 +16,12 @@ export function openEntryEdit(entry, { meals, groupCount = 1 } = {}) {
   return useUI.getState().openSheet(close => <EntryEdit entry={entry} meals={meals} groupCount={groupCount} close={close} />)
 }
 
-/** The unit choice an entry was logged with, as well as its own fields say. */
+/** The unit choice an entry was logged with (a serving entry names its serving by id). */
 export function choiceOf(entry, food) {
   const opts = unitOptions(food)
   const qty = Number(entry.quantity) > 0 ? Number(entry.quantity) : 1
   if (entry.unit === 'serving') {
-    const label = String(entry.portionLabel || '').toLowerCase()
-    const s = opts.find(o => o.unit === 'serving' && label.includes(String(o.label).toLowerCase()))
+    const s = opts.find(o => o.unit === 'serving' && o.servingId === entry.servingId)
     if (s) return { key: s.key, qty }
   }
   if (entry.unit === 'package' && opts.some(o => o.key === 'pkg')) return { key: 'pkg', qty }

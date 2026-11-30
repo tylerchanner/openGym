@@ -6,9 +6,10 @@ import { Stepper } from '../../components/ui.jsx'
 import { times } from '../../../../api/nutrition/core/nutrients.js'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
-import { Block, Field, errText, expiryInfo, fmt, locationLabel, notify, todayISO, defaultMeal, useSettings } from '../plan-kit.jsx'
+import { Block, Field, errText, expiryInfo, fmt, locationLabel, notify, showDate, todayISO, defaultMeal, useSettings } from '../plan-kit.jsx'
 import { WhenFields } from './PlanWhen.jsx'
 import { planConfirm } from './PlanSheets.jsx'
+import { offerStock } from './logging.jsx'
 import Macros from './Macros.jsx'
 
 function LogPrepared({ batch, onChanged, shut }) {
@@ -22,8 +23,8 @@ function LogPrepared({ batch, onChanged, shut }) {
   const go = async () => {
     setBusy(true); setError(null)
     try {
-      await rpc('diary.add', { date, meal: chosen, items: [{ preparedId: batch.id, portions }], source: 'manual' })
-      notify(nt('Logged {0}.', batch.name)); onChanged(); shut()
+      const r = await rpc('diary.add', { date, meal: chosen, items: [{ preparedId: batch.id, portions }], source: 'manual' })
+      notify(nt('Logged {0}.', batch.name)); offerStock(r); onChanged(); shut()
     } catch (e) { setError(errText(e)); setBusy(false) }
   }
   return <div className="nu-pl-sheet">
@@ -77,7 +78,7 @@ export default function PantryPrepared({ batches, today, onChanged }) {
             <span className="small"><b>{nt('{0} of {1} portions left', fmt(b.portionsLeft, 2), b.portionsTotal)}</b> · {locationLabel(b.location)}</span>
             <span className="small"><Macros totals={b.perPortion} /> <span className="muted">{nt('per portion')}</span></span>
             <span className="nu-pl-meta small">
-              {b.madeOn && <span className="muted">{nt('Made {0}', b.madeOn)}</span>}
+              {b.madeOn && <span className="muted">{nt('Made {0}', showDate(b.madeOn))}</span>}
               {exp && <span className={'nu-pl-flag ' + exp.tone}>{exp.text}</span>}
             </span>
           </div>

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../../components/Icon.jsx'
-import { Segmented, TextField } from '../../components/ui.jsx'
+import { Segmented, Switch, TextField } from '../../components/ui.jsx'
 import { useUI } from '../../store/useUI.js'
 import { pickFood } from '../components/FoodPicker.jsx'
 import { LocationChips } from '../components/PantryAdd.jsx'
@@ -12,10 +12,27 @@ import ShoppingRow, { openShoppingEdit } from '../components/ShoppingRow.jsx'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
 import { groupItems, remainingCost } from '../plan-shopping.js'
-import { Empty, ErrorLine, Loading, attempt, errText, fail, fmt, money, notify, useRpcData, useSettings } from '../plan-kit.jsx'
+import { Empty, ErrorLine, Field, Loading, attempt, errText, fail, fmt, money, notify, useRpcData, useSettings } from '../plan-kit.jsx'
 
 const coveredKey = id => 'nu-covered-' + id
 const readCovered = id => { try { return JSON.parse(sessionStorage.getItem(coveredKey(id)) || '[]') } catch { return [] } }
+
+/** Rename the list, or make it reusable (kept and unticked each week) or not. */
+function ListSettings({ list, onSaved, shut }) {
+  const [name, setName] = useState(list.name)
+  const [reusable, setReusable] = useState(!!list.reusable)
+  const [error, setError] = useState(null)
+  const save = async () => {
+    try { onSaved(await rpc('shopping.save', { list: { id: list.id, name: name.trim(), reusable } })); shut() } catch (e) { setError(errText(e)) }
+  }
+  return <div className="nu-pl-sheet">
+    <h3>{nt('Rename or change this list')}</h3>
+    <Field label={nt('Name')}><TextField value={name} onChange={e => setName(e.target.value)} /></Field>
+    <div className="nu-pl-switch"><span>{nt('Reusable (keep it and untick it each week)')}</span><Switch aria-label={nt('Reusable list')} checked={reusable} onChange={setReusable} /></div>
+    {error && <div className="nu-pl-error" role="alert">{error}</div>}
+    <div className="nu-pl-actions"><button className="btn plain" onClick={shut}>{nt('Cancel')}</button><button className="btn primary" disabled={!name.trim()} onClick={save}>{nt('Save')}</button></div>
+  </div>
+}
 
 function ToPantry({ ids, listId, onDone, shut }) {
   const [location, setLocation] = useState('fridge')
@@ -91,7 +108,8 @@ export default function ShoppingList() {
         {list && <div className="sub">{cost.count === 1 ? nt('1 left to buy') : nt('{0} left to buy', cost.count)}</div>}</div>
       {list && <button className="iconbtn" aria-label={nt('List options')} onClick={() => openMenu({
         title: list.name,
-        items: [done.length && { label: nt('Untick everything'), onClick: untickAll }, { label: nt('Delete this list'), danger: true, onClick: removeList }],
+        items: [{ label: nt('Rename or change this list'), onClick: () => useUI.getState().openSheet(shut => <ListSettings list={list} onSaved={r.setData} shut={shut} />) },
+          done.length && { label: nt('Untick everything'), onClick: untickAll }, { label: nt('Delete this list'), danger: true, onClick: removeList }],
       })}><Icon name="more" /></button>}
     </div>
     <ErrorLine error={r.error} onRetry={r.reload} />

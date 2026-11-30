@@ -3,13 +3,13 @@
  * A diary line is a SNAPSHOT of the food as it was logged (per100 and totals), so editing the
  * food later changes nothing in the past. diary.update recomputes only from the line itself. */
 import { NUTRIENTS, UNITS, amountOf, foodTotals, remaining, round, scale, sum, times } from './core/nutrients.js';
-import { portionTotals, recipeNutrition } from './core/recipe.js';
-import { planDeductions } from './core/stock.js';
+import { portionTotals, recipeNutrition, scaleRecipe } from './core/recipe.js';
+import { planDeductions, stockLine } from './core/stock.js';
 import { targetsFor } from './core/analytics.js';
 import { tx } from './db.js';
 import { bad, notFound, conflict, plain, str, numv, oneOf, arr, id as idv, date as dateOk, meal as mealOk, newId, dateRange, unj, j, b } from './common.js';
 import { loadFoods, foodsMap, mustFood, useFood, cleanClientPer100 } from './foods.js';
-import { mustRecipe, applyPrepareDeductions } from './recipes.js';
+import { mustRecipe, applyPrepareDeductions, prepareNeeds } from './recipes.js';
 import { loadPantry, mustPrepared, bumpPrepared, recordEvent, deductForEntry, restoreForEntry } from './pantry.js';
 import { getSettings } from './settings.js';
 
@@ -22,7 +22,7 @@ const fmt = n => String(round(n, 2));
 const withIncomplete = t => ({ ...t, incomplete: [...new Set([...(t.incomplete || []), ...NUTRIENTS.filter(k => t[k] == null)])].sort((a, c) => NUTRIENTS.indexOf(a) - NUTRIENTS.indexOf(c)) });
 export const entryFrom = r => ({
   id: r.id, date: r.date, meal: r.meal, groupId: r.group_id, foodId: r.food_id, recipeId: r.recipe_id, preparedId: r.prepared_id,
-  name: r.name, brand: r.brand, quantity: r.quantity, unit: r.unit, amount: r.amount, portionLabel: r.portion_label,
+  name: r.name, brand: r.brand, quantity: r.quantity, unit: r.unit, servingId: r.serving_id, amount: r.amount, portionLabel: r.portion_label,
   per100: unj(r.per100, null), totals: withIncomplete(unj(r.totals, {})), estimated: !!r.estimated, source: r.source,
   createdAt: r.created_at, updatedAt: r.updated_at
 });
@@ -87,7 +87,7 @@ export function resolveLine(db, item, foodsById) {
     } catch (e) { if (e instanceof RangeError) throw bad(`${food.name}: ${e.message}`); throw e; }
     const sv = unit === 'serving' ? (item.servingId ? food.servings.find(s => s.id === item.servingId) : food.servings[0]) : null;
     return {
-      foodId: food.id, food, name: food.name, brand: food.brand, quantity: item.quantity, unit, amount: r.amount, unitAmount: one,
+      foodId: food.id, food, name: food.name, brand: food.brand, quantity: item.quantity, unit, servingId: sv?.id ?? null, amount: r.amount, unitAmount: one,
       portionLabel: labelOf(unit, item.quantity, r.amount, food, sv?.name), per100: food.per100, unitTotals: null, totals: r.totals, estimated: false, source: 'manual'
     };
   }
@@ -99,7 +99,7 @@ export function resolveLine(db, item, foodsById) {
     catch (e) { if (e instanceof RangeError) throw bad(`${recipe.name}: ${e.message}`); throw e; }
     const byWeight = item.grams != null;
     return {
-      recipeId: recipe.id, name: recipe.name, brand: '', quantity: byWeight ? item.grams : item.servings, unit: byWeight ? 'g' : 'serving',
+      recipeId: recipe.id, recipe, servingsEaten: p.servings, name: recipe.name, brand: '', quantity: byWeight ? item.grams : item.servings, unit: byWeight ? 'g' : 'serving',
       amount: p.amount, unitAmount: byWeight ? 1 : (n.servingWeight ?? null), portionLabel: p.label,
       per100: byWeight ? (n.per100Cooked || null) : null,
       unitTotals: byWeight ? null : times(n.total, 1 / (recipe.servings || 1)), totals: p.totals, estimated: false, source: 'manual'
@@ -146,22 +146,31 @@ export function addToDiary(db, args, now) {
 
   const groupId = newId('g');
   const result = { applied: [], proposed: [] };
+  // One food's deductions for one entry: taken now ('auto') or proposed ('ask'). Lines carry the food's name and the g/ml.
+  const stockFor = (eid, food, plan) => {
+    if (!plan.deductions.length) return;
+    if (mode === 'auto') result.applied.push(...deductForEntry(db, eid, plan.deductions, now).map(a => ({ diaryId: eid, ...a, ...stockLine(food, [a]) })));
+    else result.proposed.push({ diaryId: eid, ...stockLine(food, plan.deductions), deductions: plan.deductions, shortfall: plan.shortfall, untracked: plan.untracked });
+  };
   tx(db, () => {
-    const ins = db.prepare(`INSERT INTO diary (id, date, meal, group_id, food_id, recipe_id, prepared_id, name, brand, quantity, unit, amount, unit_amount,
-      portion_label, per100, unit_totals, totals, estimated, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const ins = db.prepare(`INSERT INTO diary (id, date, meal, group_id, food_id, recipe_id, prepared_id, name, brand, quantity, unit, serving_id, amount, unit_amount,
+      portion_label, per100, unit_totals, totals, estimated, source, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     for (const l of lines) {
       const eid = newId('d');
-      ins.run(eid, day, mealId, groupId, l.foodId ?? null, l.recipeId ?? null, l.preparedId ?? null, l.name, l.brand, l.quantity, l.unit, l.amount ?? null, l.unitAmount ?? null,
+      ins.run(eid, day, mealId, groupId, l.foodId ?? null, l.recipeId ?? null, l.preparedId ?? null, l.name, l.brand, l.quantity, l.unit, l.servingId ?? null, l.amount ?? null, l.unitAmount ?? null,
         l.portionLabel, l.per100 ? j(l.per100) : null, l.unitTotals ? j(l.unitTotals) : null, j(l.totals), b(l.estimated), source || l.source, now, now);
       if (l.foodId) {
         useFood(db, l.foodId, now);
         if (mode !== 'off') {
           const plan = planDeductions(l.food, loadPantry(db, foodsById), l.amount);
-          if (plan.deductions.length) {
-            if (mode === 'auto') result.applied.push(...deductForEntry(db, eid, plan.deductions, now).map(a => ({ diaryId: eid, ...a })));
-            else result.proposed.push({ diaryId: eid, foodId: l.foodId, name: l.name, deductions: plan.deductions, shortfall: plan.shortfall, untracked: plan.untracked });
-          }
+          stockFor(eid, l.food, plan);
         }
+      } else if (l.recipeId && mode !== 'off') {
+        // A recipe eaten without preparing a batch takes its share of the ingredients (a batch's portions never do).
+        // While a cooked batch of it still has portions, the serving most likely came from that batch, whose
+        // ingredients are already out of the pantry: taking them again would count them twice.
+        const open = db.prepare('SELECT 1 FROM prepared WHERE recipe_id = ? AND portions_left > 0').get(l.recipeId);
+        if (!open) for (const p of prepareNeeds(scaleRecipe(l.recipe, l.servingsEaten), foodsById, loadPantry(db, foodsById))) stockFor(eid, p.food, p);
       } else if (l.preparedId) {
         const left = db.prepare('SELECT portions_left FROM prepared WHERE id = ?').get(l.preparedId).portions_left;
         if (left + 1e-9 < l.prepared.portions) throw conflict(`only ${fmt(left)} portion${left === 1 ? '' : 's'} of ${l.name} left`);
@@ -250,8 +259,9 @@ export function updateEntry(db, args, now) {
     } else if (per100) {
       const newUnit = unit || r.unit;
       if (r.recipe_id && newUnit !== 'g') throw bad('a recipe logged by weight stays in grams');
-      let unitAmount = r.unit_amount ?? 1, servingName = null, food = null;
+      let unitAmount = r.unit_amount ?? 1, servingName = null, food = null, sid = r.serving_id ?? null;
       if (unit || servingId) {
+        sid = null;
         if (['g', 'ml'].includes(newUnit)) unitAmount = 1;
         else if (['kg', 'l'].includes(newUnit)) unitAmount = 1000;
         else {
@@ -259,13 +269,15 @@ export function updateEntry(db, args, now) {
           if (!food) throw bad('that food is no longer saved, so the unit cannot change');
           try { unitAmount = amountOf({ quantity: 1, unit: newUnit, servingId }, food).amount; }
           catch (e) { if (e instanceof RangeError) throw bad(e.message); throw e; }
-          servingName = newUnit === 'serving' ? (servingId ? food.servings.find(s => s.id === servingId) : food.servings[0])?.name : null;
+          const sv = newUnit === 'serving' ? (servingId ? food.servings.find(s => s.id === servingId) : food.servings[0]) : null;
+          servingName = sv?.name ?? null;
+          sid = sv?.id ?? null;
         }
       } else if (newUnit === 'serving' && r.food_id) {
         servingName = r.portion_label.replace(/^[\d.]+\s*/, '') || null;
       }
       const amount = round(q * unitAmount, 2);
-      Object.assign(set, { quantity: q, unit: newUnit, amount, unit_amount: unitAmount, totals: j(scale(per100, amount)),
+      Object.assign(set, { quantity: q, unit: newUnit, serving_id: sid, amount, unit_amount: unitAmount, totals: j(scale(per100, amount)),
         portion_label: labelOf(newUnit, q, amount, { basis: r.portion_label.endsWith('ml') ? 'ml' : 'g' }, servingName) });
     } else {
       const ut = unj(r.unit_totals, null);
@@ -303,10 +315,10 @@ export function copyEntries(db, args, now) {
   if (!rows.length) throw notFound('Anything logged on that day');
   const groupId = newId('g');
   tx(db, () => {
-    const ins = db.prepare(`INSERT INTO diary (id, date, meal, group_id, food_id, recipe_id, prepared_id, name, brand, quantity, unit, amount, unit_amount,
-      portion_label, per100, unit_totals, totals, estimated, source, created_at, updated_at) VALUES (?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,'copy',?,?)`);
+    const ins = db.prepare(`INSERT INTO diary (id, date, meal, group_id, food_id, recipe_id, prepared_id, name, brand, quantity, unit, serving_id, amount, unit_amount,
+      portion_label, per100, unit_totals, totals, estimated, source, created_at, updated_at) VALUES (?,?,?,?,?,?,NULL,?,?,?,?,?,?,?,?,?,?,?,?,'copy',?,?)`);
     for (const r of rows) {
-      ins.run(newId('d'), toDate, toMeal || r.meal, groupId, r.food_id, r.recipe_id, r.name, r.brand, r.quantity, r.unit, r.amount, r.unit_amount,
+      ins.run(newId('d'), toDate, toMeal || r.meal, groupId, r.food_id, r.recipe_id, r.name, r.brand, r.quantity, r.unit, r.serving_id, r.amount, r.unit_amount,
         r.portion_label, r.per100, r.unit_totals, r.totals, r.estimated, now, now);
     }
   });

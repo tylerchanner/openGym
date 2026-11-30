@@ -12,17 +12,11 @@ import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
 import { Block, Empty, ErrorLine, LOCATIONS, Loading, errText, expiryInfo, locationLabel, todayISO, useRpcData } from '../plan-kit.jsx'
 
-/** The pantry's alert lists as rows, whether the server sent the rows or their ids. */
-export const alertRows = (list, items) => {
-  const byId = new Map(items.map(i => [i.id, i]))
-  return (list || []).map(x => (typeof x === 'string' ? byId.get(x) : byId.get(x?.id) || x)).filter(Boolean)
-}
-
 function Alerts({ data, today, onOpen }) {
   const groups = [
-    [nt('Expired'), alertRows(data.alerts?.expired, data.items), 'bad'],
-    [nt('Use soon'), alertRows(data.alerts?.expiring, data.items), 'warn'],
-    [nt('Running low'), alertRows(data.alerts?.low, data.items), 'warn'],
+    [nt('Expired'), data.alerts?.expired || [], 'bad'],
+    [nt('Use soon'), data.alerts?.expiring || [], 'warn'],
+    [nt('Running low'), data.alerts?.low || [], 'warn'],
   ].filter(g => g[1].length)
   if (!groups.length) return null
   return <Block title={nt('Needs attention')} className="nu-pl-alerts">

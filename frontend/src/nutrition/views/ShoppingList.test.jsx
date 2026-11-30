@@ -10,14 +10,15 @@ vi.mock('../components/FoodPicker.jsx', () => ({ pickFood: vi.fn(async () => nul
 
 const { default: ShoppingList } = await import('./ShoppingList.jsx')
 
-const item = (id, name, o = {}) => ({ id, listId: 'l1', name, checked: false, packs: 1, quantity: null, unit: '', retailer: 'Aldi', category: 'Dairy', price: null, note: '', position: 0, ...o })
+// The server's ShoppingItem (shopping.get), pack size and maybeHave included.
+const item = (id, name, o = {}) => ({ id, listId: 'l1', foodId: null, name, checked: false, packs: 1, packageSize: null, quantity: null, unit: '', retailer: 'Aldi', category: 'Dairy', price: null, note: '', position: 0, source: 'manual', maybeHave: false, ...o })
 const list = () => ({
   id: 'l1', name: 'Weekly shop', reusable: false,
   items: [
     item('1', 'Milk', { price: 1.2 }),
-    item('2', 'Chicken breast', { category: 'Meat', price: 3, packs: 2, quantity: 900, unit: 'g' }),
+    item('2', 'Chicken breast', { category: 'Meat', price: 3, packs: 2, quantity: 900, unit: 'g', packageSize: 500 }),
     item('3', 'Batteries', { retailer: '', category: '' }),
-    item('4', 'Rice', { category: 'Cupboard', note: 'You may have this in the pantry' }),
+    item('4', 'Rice', { category: 'Cupboard', source: 'plan', note: 'You may already have some', maybeHave: true }),
     item('5', 'Eggs', { checked: true }),
   ],
 })
@@ -36,7 +37,7 @@ describe('ShoppingList', () => {
     expect(row(el, 'Eggs')).toBeUndefined()           // in the collapsed trolley
     expect(el.textContent).toContain('4 left to buy')
     expect(el.textContent).toContain('4.20')           // 1.20 + 3.00, the unticked rows with a price
-    expect(el.textContent).toContain('2 packs (900 g)')
+    expect(el.textContent).toContain('2 x 500 g')
     expect(el.textContent).toContain('Maybe have')
   })
 

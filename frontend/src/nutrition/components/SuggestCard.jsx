@@ -7,6 +7,7 @@ import { attempt, fmt, goto, notify } from '../plan-kit.jsx'
 import { askWhen } from './PlanWhen.jsx'
 import { pickShoppingList } from './ShoppingPick.jsx'
 import Macros from './Macros.jsx'
+import { offerStock } from './logging.jsx'
 
 export default function SuggestCard({ s, date, meal, mealLabel, onClose }) {
   const [logged, setLogged] = useState(false)
@@ -14,9 +15,8 @@ export default function SuggestCard({ s, date, meal, mealLabel, onClose }) {
   const ref = prepared ? { preparedId: s.id } : { recipeId: s.id }
   const log = async () => {
     const item = prepared ? { preparedId: s.id, portions: 1 } : { recipeId: s.id, servings: 1 }
-    if (await attempt(() => rpc('diary.add', { date, meal, items: [item], source: 'manual' }))) {
-      setLogged(true); notify(nt('Logged {0} to {1}.', s.name, mealLabel))
-    }
+    const r = await attempt(() => rpc('diary.add', { date, meal, items: [item], source: 'manual' }))
+    if (r) { setLogged(true); notify(nt('Logged {0} to {1}.', s.name, mealLabel)); offerStock(r) }
   }
   const plan = async () => {
     const when = await askWhen({ title: nt('Plan {0}', s.name), date, meal, confirm: nt('Add to plan'), note: nt('Planning does not log it.') })

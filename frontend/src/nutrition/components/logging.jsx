@@ -5,7 +5,7 @@ import { useUI } from '../../store/useUI.js'
 import { sum } from '../../../../api/nutrition/core/nutrients.js'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
-import { diaryChanged, msg } from '../util.js'
+import { diaryChanged, msg, stockAmount } from '../util.js'
 import { kcalText } from './Macros.jsx'
 
 const toast = (m, o) => useUI.getState().toast(m, o)
@@ -29,8 +29,13 @@ export async function logItems({ date, meal, items, source, where, stock }) {
   const total = sum((r.entries || []).map(e => e.totals))
   toast(where ? nt('Logged to {0}: {1}', where, kcalText(total)) : nt('Logged: {0}', kcalText(total)),
     { action: nt('Undo'), onAction: () => undoGroup(r.groupId) })
-  if (r.stock?.proposed?.length) openStockConfirm(r.stock.proposed)
+  offerStock(r)
   return r
+}
+
+/** After any diary.add (or plan.log): when the server proposed pantry deductions (stock mode "ask"), ask. */
+export function offerStock(r) {
+  if (r?.stock?.proposed?.length) openStockConfirm(r.stock.proposed)
 }
 
 /** After a copy (a day, a meal, a template): the same toast and Undo. */
@@ -41,15 +46,19 @@ export function copied(r, text) {
 
 // ---- stock: "ask" mode proposes pantry deductions, the person confirms or skips
 
-/** Group proposals by the diary entry they belong to: stock.apply takes one entry at a time. */
+/**
+ * The server's proposals (one per food: { diaryId | preparedId, name, amount, deductions: [{ pantryId, delta }] })
+ * as stock.apply calls: it takes one diary entry or prepared batch at a time.
+ */
 export function groupProposals(proposed) {
   const by = new Map()
   for (const p of proposed) {
-    const id = p.diaryId
-    if (!by.has(id)) by.set(id, [])
-    by.get(id).push({ pantryId: p.pantryId, delta: p.delta })
+    const key = p.diaryId ? 'diaryId' : 'preparedId'
+    const k = key + p[key]
+    if (!by.has(k)) by.set(k, { [key]: p[key], deductions: [] })
+    by.get(k).deductions.push(...p.deductions.map(({ pantryId, delta }) => ({ pantryId, delta })))
   }
-  return [...by].map(([diaryId, deductions]) => ({ diaryId, deductions }))
+  return [...by.values()]
 }
 
 export function openStockConfirm(proposed) {
@@ -71,9 +80,8 @@ export function StockConfirm({ proposed, close }) {
     <div className="sheet-title">{nt('Take this from your pantry?')}</div>
     <ul className="nu-list">
       {proposed.map((p, i) => <li key={i} className="nu-row nu-row-static">
-        <span className="nu-row-main"><span className="nu-row-title">{p.name || p.foodName || p.food?.name || nt('Pantry item')}</span>
-          {p.location && <span className="muted small"> {p.location}</span>}</span>
-        <span className="muted">{Math.abs(p.delta)} {p.unit || ''}</span>
+        <span className="nu-row-main"><span className="nu-row-title">{p.name}</span></span>
+        <span className="muted">{stockAmount(p)}</span>
       </li>)}
     </ul>
     {error && <div className="nu-error" role="alert">{error}</div>}

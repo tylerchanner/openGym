@@ -66,13 +66,13 @@ export function portionTotals(nutrition, recipe, portion) {
     const g = num(portion.grams);
     if (g == null || g <= 0) throw new RangeError('portion weight missing');
     if (!nutrition.cookedWeight) throw new RangeError('weigh the finished batch to log it by weight');
-    return { totals: times(nutrition.total, g / nutrition.cookedWeight), amount: g, label: `${round(g, 0)} g` };
+    return { totals: times(nutrition.total, g / nutrition.cookedWeight), amount: g, label: `${round(g, 0)} g`, servings: (g / nutrition.cookedWeight) * (num(recipe?.servings) || 1) };
   }
   const s = num(portion?.servings);
   if (s == null || s <= 0) throw new RangeError('number of servings missing');
   const servings = num(recipe?.servings) || 1;
   const amount = nutrition.cookedWeight ? round(nutrition.cookedWeight * s / servings, 1) : null;
-  return { totals: times(nutrition.total, s / servings), amount, label: `${round(s, 2)} serving${s === 1 ? '' : 's'}` };
+  return { totals: times(nutrition.total, s / servings), amount, label: `${round(s, 2)} serving${s === 1 ? '' : 's'}`, servings: s };
 }
 
 /** The same recipe for a different number of servings: every ingredient and the batch weight scale. */

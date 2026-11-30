@@ -64,13 +64,17 @@ export function availability(recipe, foodsById, pantry, today) {
  *   prepared: [{ id, recipeId, name, portionsLeft, perPortion, expires }]
  *   pantry: PantryItem[]    foodsById: { id: food }    remaining: { kcal, protein, ... } (null = no target)
  *   preferences: { dislikes, avoid, highProtein }
- *   filters: { maxMinutes, exclude: [], include: [], readyNow, portable, batchDays }
+ *   filters: { maxMinutes, exclude: [], include: [], readyNow, portable, batchDays, highProtein }
+ *     batchDays N keeps only recipes that make N or more servings and keep (reheat or freeze);
+ *     highProtein (default: preferences.highProtein) favours a high protein share of the calories.
  *   recent: [{ recipeId, date }]    today: 'YYYY-MM-DD'
  */
 export function rank({ recipes = [], prepared = [], pantry = [], foodsById = {}, remaining = {}, preferences = {}, filters = {}, recent = [], today = null, limit = 20 } = {}) {
   const include = wordSet(filters.include);
   const exclude = wordSet([...(preferences.dislikes || []), ...(preferences.avoid || []), ...(filters.exclude || [])]).filter(w => !include.includes(w));
   const maxMin = num(filters.maxMinutes);
+  const highProtein = filters.highProtein ?? !!preferences.highProtein;
+  const batchDays = num(filters.batchDays) > 1 ? num(filters.batchDays) : null;
   const recipesById = Object.fromEntries(recipes.map(r => [r.id, r]));
   const t = isoDay(today) ? dayNo(today) : null;
   const eatenAgo = id => {
@@ -96,7 +100,7 @@ export function rank({ recipes = [], prepared = [], pantry = [], foodsById = {},
       }
     }
     if (remP != null && remP > 0 && p != null) s += 15 * Math.min(1, p / remP);
-    if (preferences.highProtein && k && p != null) {
+    if (highProtein && k && p != null) {
       const share = (p * 4) / k;
       s += 20 * Math.min(1, Math.max(0, (share - 0.15) / 0.25));
       if (share >= 0.3) reasons.push('High in protein');
@@ -113,6 +117,7 @@ export function rank({ recipes = [], prepared = [], pantry = [], foodsById = {},
     if (recipe) for (const w of hayOf(recipe, foodsById)) hay.add(w);
     if (exclude.some(w => mentions(hay, w))) continue;
     if (filters.portable && recipe && !portable(recipe)) continue;
+    if (batchDays) continue;   // already cooked: nothing left to batch
     const reasons = [`Ready to eat: ${round(p.portionsLeft, 1)} portion${p.portionsLeft === 1 ? '' : 's'} left`];
     let score = 110 + fit(p.perPortion, reasons);
     const soon = isoDay(p.expires) && t != null ? dayNo(p.expires) - t : null;
@@ -131,6 +136,7 @@ export function rank({ recipes = [], prepared = [], pantry = [], foodsById = {},
     const minutes = (num(r.prepMin) || 0) + (num(r.cookMin) || 0) || null;
     if (maxMin != null && minutes != null && minutes > maxMin) continue;
     if (filters.portable && !portable(r)) continue;
+    if (batchDays && !(r.servings >= batchDays && (r.reheatable || r.freezable))) continue;
     const av = availability(r, foodsById, pantry, today);
     if (filters.readyNow && !av.canMakeNow) continue;
     const reasons = [];
@@ -144,7 +150,7 @@ export function rank({ recipes = [], prepared = [], pantry = [], foodsById = {},
     if (minutes != null) reasons.push(`${minutes} minutes`);
     score += fit(r.nutrition?.perServing, reasons);
     if (num(r.rating) != null) { score += (r.rating - 3) * 4; if (r.rating >= 4) reasons.push(`Rated ${r.rating} out of 5`); }
-    if (num(filters.batchDays) > 1 && r.servings >= filters.batchDays && (r.reheatable || r.freezable)) { score += 5; reasons.push('Makes enough to keep'); }
+    if (batchDays) reasons.push('Makes enough to keep');
     const ago = eatenAgo(r.id);
     if (ago != null && ago <= RECENT_DAYS) { score -= ago === 0 ? 35 : 25; reasons.push('You had this in the last few days'); }
     out.push({ kind: 'recipe', id: r.id, name: r.name, perServing: r.nutrition?.perServing ?? null, minutes, canMakeNow: av.canMakeNow, missing: av.missing, expiring: av.expiring, score: round(score, 1), reasons });

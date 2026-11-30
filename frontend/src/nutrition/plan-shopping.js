@@ -35,9 +35,6 @@ export function remainingCost(items) {
   return { total: Math.round(known.reduce((s, i) => s + Number(i.price), 0) * 100) / 100, unknown: todo.length - known.length, count: todo.length }
 }
 
-/** True for a row the generator kept because the pantry only says "ok" for it. */
-export const maybeHave = i => !!(i.maybeHave || /\b(may|might|maybe)\s+(have|already)|\bmaybe have\b/i.test(i.note || ''))
-
 /** "2 x 500 g" when the pack size is known, "2 packs" when only the count is, else the amount. */
 export function packText(i) {
   const unit = i.unit ? ' ' + i.unit : ''

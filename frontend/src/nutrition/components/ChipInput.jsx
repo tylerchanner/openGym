@@ -14,7 +14,7 @@ export default function ChipInput({ label, values, onChange, placeholder }) {
   return <div className="nu-chipinput">
     <label className="nu-label">{label}
       <div className="nu-inline">
-        <TextField value={text} placeholder={placeholder} onChange={e => setText(e.target.value)}
+        <TextField aria-label={label} value={text} placeholder={placeholder} onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
         <button type="button" className="btn tinted sm" onClick={add} disabled={!text.trim()}>{nt('Add')}</button>
       </div>

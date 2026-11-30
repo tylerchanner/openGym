@@ -241,7 +241,10 @@ CREATE INDEX ai_log_at ON ai_log(at);
 `;
 
 /** Ordered. Never edit a released step: add the next number. */
-export const MIGRATIONS = [{ version: 1, sql: V1 }];
+// v2: a diary line remembers which serving of the food it was logged by (the entry editor needs it).
+const V2 = `ALTER TABLE diary ADD COLUMN serving_id TEXT;`;
+
+export const MIGRATIONS = [{ version: 1, sql: V1 }, { version: 2, sql: V2 }];
 export const LATEST = MIGRATIONS[MIGRATIONS.length - 1].version;
 
 export const versionOf = db => db.prepare('PRAGMA user_version').get().user_version;

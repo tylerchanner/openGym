@@ -3,11 +3,13 @@
 import { useMemo, useState } from 'react'
 import { useUI } from '../../store/useUI.js'
 import DateField from '../../components/DateField.jsx'
-import { NumberField, Segmented, Switch } from '../../components/ui.jsx'
+import { NumberField, Segmented } from '../../components/ui.jsx'
 import { portionTotals } from '../../../../api/nutrition/core/recipe.js'
 import { rpc } from '../api.js'
 import { nt } from '../i18n.js'
-import { Field, LOCATIONS, addDays, defaultMeal, errText, fmt, locationLabel, notify, todayISO, useSettings } from '../plan-kit.jsx'
+import { Field, LOCATIONS, addDays, defaultMeal, errText, locationLabel, notify, todayISO, useSettings } from '../plan-kit.jsx'
+import { stockText } from '../util.js'
+import { groupProposals, offerStock } from './logging.jsx'
 import { nutritionOf } from './RecipeFormNutrition.jsx'
 import { WhenFields } from './PlanWhen.jsx'
 import Macros from './Macros.jsx'
@@ -30,8 +32,9 @@ function LogPortion({ recipe, foodsById, shut }) {
     setBusy(true); setError(null)
     try {
       const item = mode === 'grams' ? { recipeId: recipe.id, grams: amount } : { recipeId: recipe.id, servings: amount }
-      await rpc('diary.add', { date, meal: chosen, items: [item], source: 'manual' })
+      const r = await rpc('diary.add', { date, meal: chosen, items: [item], source: 'manual' })
       notify(nt('Logged to {0}.', meals.find(m => m.id === chosen)?.name || chosen))
+      offerStock(r)
       shut()
     } catch (e) { setError(errText(e)); setBusy(false) }
   }
@@ -60,31 +63,29 @@ export function openLogPortion(recipe, foodsById) {
   useUI.getState().openSheet(shut => <LogPortion recipe={recipe} foodsById={foodsById} shut={shut} />)
 }
 
-/** One line of what the server took out of (or still wants out of) the pantry. */
-export function stockLine(d) {
-  const name = d.name || d.food?.name || d.foodName || nt('An ingredient')
-  const q = d.delta != null ? Math.abs(d.delta) : d.amount ?? d.short ?? d.missing ?? d.shortfall
-  return name + (q != null ? ': ' + fmt(q, 2) + (d.unit ? ' ' + d.unit : '') : '')
-}
-
 function Prepare({ recipe, shut }) {
   const { settings } = useSettings()
   const [servings, setServings] = useState(recipe.servings)
   const [weight, setWeight] = useState(recipe.cookedWeight)
   const [location, setLocation] = useState('fridge')
   const [expires, setExpires] = useState(addDays(todayISO(), 3))
-  const [deduct, setDeduct] = useState(null)
+  const [pick, setPick] = useState(null)
+  const [taken, setTaken] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
-  const takes = deduct ?? settings?.stock?.mode !== 'off'
+  const mode = pick ?? settings?.stock?.mode ?? 'off'
   const go = async () => {
     setBusy(true); setError(null)
     try {
       setDone(await rpc('recipes.prepare', {
-        id: recipe.id, servings, cookedWeight: weight || undefined, location, expires: expires || undefined, stock: takes ? 'auto' : 'off',
+        id: recipe.id, servings, cookedWeight: weight || undefined, location, expires: expires || undefined, stock: mode,
       }))
     } catch (e) { setError(errText(e)) } finally { setBusy(false) }
+  }
+  const take = async proposed => {
+    setBusy(true); setError(null)
+    try { for (const g of groupProposals(proposed)) await rpc('stock.apply', g); setTaken(true) } catch (e) { setError(errText(e)) } finally { setBusy(false) }
   }
   if (done) {
     const s = done.stock || {}
@@ -92,11 +93,16 @@ function Prepare({ recipe, shut }) {
       <h3>{nt('Batch ready')}</h3>
       <p>{nt('{0} is in your pantry as {1} portions.', done.prepared?.name || recipe.name, done.prepared?.portionsTotal ?? servings)}</p>
       {done.prepared?.perPortion && <div className="nu-pl-preview"><Macros totals={done.prepared.perPortion} /> <span className="muted small">{nt('per portion')}</span></div>}
-      {!!s.applied?.length && <><h4>{nt('Taken out of the pantry')}</h4><ul className="nu-pl-plain">{s.applied.map((d, i) => <li key={i}>{stockLine(d)}</li>)}</ul></>}
-      {!!s.proposed?.length && <><h4>{nt('The pantry suggests taking out')}</h4><ul className="nu-pl-plain">{s.proposed.map((d, i) => <li key={i}>{stockLine(d)}</li>)}</ul></>}
-      {!s.applied?.length && !s.proposed?.length && <p className="muted small">{takes ? nt('Nothing was taken out of the pantry: no tracked stock matched.') : nt('The pantry was left as it was.')}</p>}
+      {!!s.applied?.length && <><h4>{nt('Taken out of the pantry')}</h4><ul className="nu-pl-plain">{s.applied.map((d, i) => <li key={i}>{stockText(d)}</li>)}</ul></>}
+      {!!s.proposed?.length && (taken
+        ? <><h4>{nt('Taken out of the pantry')}</h4><ul className="nu-pl-plain">{s.proposed.map((d, i) => <li key={i}>{stockText(d)}</li>)}</ul></>
+        : <><h4>{nt('Take these out of the pantry?')}</h4><ul className="nu-pl-plain">{s.proposed.map((d, i) => <li key={i}>{stockText(d)}</li>)}</ul>
+          <button className="btn" disabled={busy} onClick={() => take(s.proposed)}>{busy ? nt('Updating...') : nt('Take them out')}</button>
+          <p className="muted small">{nt('Done leaves the pantry as it is.')}</p></>)}
+      {error && <div className="nu-pl-error" role="alert">{error}</div>}
+      {!s.applied?.length && !s.proposed?.length && <p className="muted small">{mode !== 'off' ? nt('Nothing was taken out of the pantry: no tracked stock matched.') : nt('The pantry was left as it was.')}</p>}
       {!!s.shortfall?.length && <div className="nu-pl-problems" role="alert"><b>{nt('Not enough in the pantry')}</b>
-        <ul>{s.shortfall.map((d, i) => <li key={i}>{stockLine(d)}</li>)}</ul>
+        <ul>{s.shortfall.map((d, i) => <li key={i}>{stockText(d)}</li>)}</ul>
         <p className="small">{nt('The batch was still made. Update the pantry if your stock was out of date.')}</p></div>}
       <div className="nu-pl-actions"><button className="btn primary" onClick={shut}>{nt('Done')}</button></div>
     </div>
@@ -111,7 +117,10 @@ function Prepare({ recipe, shut }) {
         onClick={() => { setLocation(l); setExpires(addDays(todayISO(), l === 'freezer' ? 90 : l === 'fridge' ? 3 : 7)) }}>{locationLabel(l)}</button>)}</div>
     </Field>
     <Field label={nt('Eat by')} group><DateField value={expires} onChange={setExpires} label={nt('Eat by')} /></Field>
-    <div className="nu-pl-switch"><span>{nt('Take the ingredients out of the pantry')}</span><Switch aria-label={nt('Take the ingredients out of the pantry')} checked={takes} onChange={setDeduct} /></div>
+    <Field label={nt('Ingredients in the pantry')} group>
+      <Segmented value={mode} onChange={setPick}
+        options={[{ value: 'auto', label: nt('Take them out') }, { value: 'ask', label: nt('Ask me first') }, { value: 'off', label: nt('Leave them') }]} />
+    </Field>
     {error && <div className="nu-pl-error" role="alert">{error}</div>}
     <div className="nu-pl-actions">
       <button className="btn plain" onClick={shut}>{nt('Cancel')}</button>

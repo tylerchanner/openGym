@@ -40,9 +40,9 @@ describe('buildInsights', () => {
 
 describe('helpers', () => {
   it('weighIns skips junk', () => expect(weighIns({ bodyweight: [{ d: '2026-11-23', w: 0 }, { w: 80 }, null] }, '2026-11-01', '2026-11-30')).toEqual([]))
-  it('splitAnalytics reads an object or an array', () => {
+  it('splitAnalytics reads analytics.days: { days, planned }', () => {
     const rows = [{ date: 'a', count: 1 }]
     expect(splitAnalytics({ days: rows, planned: [{ date: 'a' }] })).toEqual({ days: rows, planned: [{ date: 'a' }] })
-    expect(splitAnalytics(rows)).toEqual({ days: rows, planned: [] })
+    expect(splitAnalytics({ days: rows })).toEqual({ days: rows, planned: [] })
   })
 })

@@ -1,12 +1,16 @@
 // Small pieces the planning screens (recipes, pantry, plan, shopping, insights, suggestions)
 // share: loading a server answer, showing its error, dates, money and a few labels.
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { cloneElement, isValidElement, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useUI } from '../store/useUI.js'
 import { rpc } from './api.js'
 import { nt } from './i18n.js'
 import './nutrition-plan.css'
 
-export { todayISO } from '../lib/format.js'
+import { fmtDate, todayISO } from '../lib/format.js'
+export { todayISO }
+
+/** A date a person reads ("Sun, 20 Dec"), with the year when it is not this one. Never the raw 2026-12-20. */
+export const showDate = iso => fmtDate(iso, true, String(iso).slice(0, 4) !== todayISO().slice(0, 4))
 
 /** The server's own sentence, or a plain fallback. */
 export const errText = e => (e && e.message) || nt('Something went wrong. Try again.')
@@ -104,11 +108,11 @@ export const daysUntil = (iso, today) => (iso ? daysBetween(today, iso) : null)
 export function expiryInfo(iso, today) {
   const n = daysUntil(iso, today)
   if (n == null) return null
-  if (n < 0) return { text: nt('Expired {0}', iso), tone: 'bad' }
+  if (n < 0) return { text: nt('Expired {0}', showDate(iso)), tone: 'bad' }
   if (n === 0) return { text: nt('Expires today'), tone: 'warn' }
   if (n === 1) return { text: nt('Expires tomorrow'), tone: 'warn' }
   if (n <= 3) return { text: nt('Expires in {0} days', n), tone: 'warn' }
-  return { text: nt('Use by {0}', iso), tone: '' }
+  return { text: nt('Use by {0}', showDate(iso)), tone: '' }
 }
 
 /** The meal a log most likely belongs to at this hour, among the profile's enabled meals. */
@@ -134,11 +138,16 @@ export function useSettings() {
 /** Opens a hash route from somewhere outside the router (a sheet). */
 export const goto = path => { window.location.hash = '#/food' + (path ? '/' + path : '') }
 
-/** A labelled control. A plain label wraps text inputs, so tapping the words focuses the field. */
+/**
+ * A labelled control. A plain label wraps text inputs, so tapping the words focuses the field, and a
+ * single input is also named by aria-labelledby (the name does not depend on the wrapping).
+ */
 export function Field({ label, hint, group = false, children, className = '' }) {
+  const id = useId()
+  const named = !group && isValidElement(children) && !children.props['aria-label'] && !children.props['aria-labelledby']
   const body = <>
-    <span className="nu-pl-label">{label}</span>
-    {children}
+    <span className="nu-pl-label" id={id}>{label}</span>
+    {named ? cloneElement(children, { 'aria-labelledby': id }) : children}
     {hint && <span className="muted small">{hint}</span>}
   </>
   return group

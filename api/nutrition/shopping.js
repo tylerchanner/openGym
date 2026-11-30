@@ -10,9 +10,14 @@ import { planFrom } from './plan.js';
 
 const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+/** The note shopping.generate gives a row the pantry only vaguely covers ("ok", no amount): itemFrom reports it as maybeHave. */
+export const MAYBE_HAVE_NOTE = 'You may already have some';
+// An item read with its food's pack size, so "2 x 500 g" can be said without a second call.
+const ITEM_SQL = 'SELECT i.*, f.package_size AS package_size FROM shopping_items i LEFT JOIN foods f ON f.id = i.food_id';
 const itemFrom = r => ({
   id: r.id, listId: r.list_id, foodId: r.food_id, name: r.name, quantity: r.quantity, unit: r.unit, packs: r.packs,
-  category: r.category, retailer: r.retailer, price: r.price, checked: !!r.checked, position: r.position, source: r.source, note: r.note
+  packageSize: r.package_size ?? null, category: r.category, retailer: r.retailer, price: r.price, checked: !!r.checked, position: r.position,
+  source: r.source, note: r.note, maybeHave: r.source === 'plan' && r.note === MAYBE_HAVE_NOTE
 });
 const listFrom = r => ({ id: r.id, name: r.name, reusable: !!r.reusable, createdAt: r.created_at, updatedAt: r.updated_at });
 const mustList = (db, lid) => {
@@ -22,7 +27,7 @@ const mustList = (db, lid) => {
 };
 export const getList = (db, lid) => ({
   ...listFrom(mustList(db, lid)),
-  items: db.prepare('SELECT * FROM shopping_items WHERE list_id = ? ORDER BY position, rowid').all(lid).map(itemFrom)
+  items: db.prepare(ITEM_SQL + ' WHERE i.list_id = ? ORDER BY i.position, i.rowid').all(lid).map(itemFrom)
 });
 
 export function listLists(db) {
@@ -54,7 +59,7 @@ export function deleteList(db, args) {
 export function saveItem(db, args, now) {
   const it = plain(args.item, 'item');
   const iid = idv(it.id, 'item.id', { req: false });
-  const curRow = iid ? db.prepare('SELECT * FROM shopping_items WHERE id = ?').get(iid) : null;
+  const curRow = iid ? db.prepare(ITEM_SQL + ' WHERE i.id = ?').get(iid) : null;
   if (iid && !curRow) throw notFound('That shopping item');
   const cur = curRow ? itemFrom(curRow) : null;
   const pick = (k, parse, fallback) => (has(it, k) ? parse(it[k]) : cur ? cur[k] : fallback);
@@ -90,7 +95,7 @@ export function saveItem(db, args, now) {
 }
 function finish(db, iid, listId, now) {
   db.prepare('UPDATE shopping_lists SET updated_at = ? WHERE id = ?').run(now, listId);
-  return itemFrom(db.prepare('SELECT * FROM shopping_items WHERE id = ?').get(iid));
+  return itemFrom(db.prepare(ITEM_SQL + ' WHERE i.id = ?').get(iid));
 }
 
 export function removeItem(db, args, now) {
@@ -126,7 +131,7 @@ export function generateList(db, args, now, today) {
       VALUES (?,?,?,?,?,?,?,?,?,?,0,?,'plan',?)`);
     for (const i of items) {
       add.run(newId('si'), target, i.foodId, (i.brand ? `${i.name} (${i.brand})` : i.name).slice(0, 120), i.toBuy, i.unit, i.packs, i.category.slice(0, 60), i.retailer.slice(0, 80),
-        i.estPrice, pos++, i.maybeHave ? 'You may already have some' : '');
+        i.estPrice, pos++, i.maybeHave ? MAYBE_HAVE_NOTE : '');
     }
     db.prepare('UPDATE shopping_lists SET updated_at = ? WHERE id = ?').run(now, target);
     return target;
@@ -145,7 +150,7 @@ export function itemsToPantry(db, args, now) {
   mustList(db, lid);
   const ids = new Set((Array.isArray(args.itemIds) ? args.itemIds : []).slice(0, 200).map(i => idv(i, 'itemIds[]')));
   if (!ids.size) throw bad('itemIds is empty');
-  const rows = db.prepare('SELECT * FROM shopping_items WHERE list_id = ?').all(lid).map(itemFrom).filter(i => ids.has(i.id) && i.foodId);
+  const rows = db.prepare(ITEM_SQL + ' WHERE i.list_id = ?').all(lid).map(itemFrom).filter(i => ids.has(i.id) && i.foodId);
   if (!rows.length) throw bad('none of those items is linked to a saved food, so they cannot go in the pantry');
   const byId = foodsMap(loadFoods(db));
   const location = args.location;

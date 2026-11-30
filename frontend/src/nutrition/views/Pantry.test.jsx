@@ -45,6 +45,17 @@ describe('Pantry', () => {
     expect(tracked).toBeTruthy()
   })
 
+  it('shows dates the way the rest of the app does, never as 2026-12-20', async () => {
+    const later = { ...chicken, id: 'p4', food: { id: 'f4', name: 'Pasta' }, expires: addDays(today, 10), purchased: addDays(today, -3), opened: addDays(today, -1) }
+    mocks.rpc = rpcTable({ ...table(), 'pantry.list': { items: [rice, chicken, milk, later], prepared: [{ ...batch, madeOn: addDays(today, -1) }], alerts: { low: [], expiring: [], expired: [] } } })
+    const { el } = await mount(<Pantry />, { path: '/food/pantry' })
+    expect(el.textContent).not.toMatch(/[0-9]{4}-[0-9]{2}-[0-9]{2}/)
+    for (const what of ['Use by', 'Made', 'Expired', 'Opened', 'Expires in']) expect(el.textContent, what).toContain(what)
+    expect(el.textContent).toMatch(/Use by [A-Z][a-z]{2},? [0-9]{1,2} [A-Z][a-z]{2}/)
+    expect(el.textContent).toMatch(/Made [A-Z][a-z]{2},? [0-9]{1,2} [A-Z][a-z]{2}/)
+    expect(el.textContent).toMatch(/Expired [A-Z][a-z]{2},? [0-9]{1,2} [A-Z][a-z]{2}/)
+  })
+
   it('highlights what expires soon and what already has', async () => {
     const { el } = await mount(<Pantry />, { path: '/food/pantry' })
     const rows = [...el.querySelectorAll('.nu-pl-card')]

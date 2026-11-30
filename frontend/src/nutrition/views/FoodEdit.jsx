@@ -13,6 +13,7 @@ import { useRpc } from '../hooks.js'
 import { nt } from '../i18n.js'
 import { KINDS, SOURCES, foodFromDraft, foodPayload, msg, tableServing } from '../util.js'
 import { DetailHeader } from '../components/Header.jsx'
+import NuLabel from '../components/NuLabel.jsx'
 import Macros from '../components/Macros.jsx'
 import NutritionTable from '../components/NutritionTable.jsx'
 import ChipInput from '../components/ChipInput.jsx'
@@ -113,12 +114,12 @@ export default function FoodEdit() {
 
     <section className="card nu-form" aria-labelledby="fe-basics">
       <h2 id="fe-basics" className="nu-h2">{nt('The food')}</h2>
-      <label className="nu-label">{nt('Name')}<TextField value={f.name} onChange={e => set('name', e.target.value)} maxLength={120} /></label>
+      <NuLabel label={nt('Name')}><TextField value={f.name} onChange={e => set('name', e.target.value)} maxLength={120} /></NuLabel>
       <div className="nu-grid2">
-        <label className="nu-label">{nt('Brand')}<TextField value={f.brand} onChange={e => set('brand', e.target.value)} maxLength={80} /></label>
-        <label className="nu-label">{nt('Shop')}<TextField value={f.retailer} onChange={e => set('retailer', e.target.value)} maxLength={80} /></label>
-        <label className="nu-label">{nt('Category')}<TextField value={f.category} onChange={e => set('category', e.target.value)} maxLength={60} /></label>
-        <label className="nu-label">{nt('Barcode')}<TextField inputMode="numeric" value={f.barcode} onChange={e => set('barcode', e.target.value)} maxLength={32} /></label>
+        <NuLabel label={nt('Brand')}><TextField value={f.brand} onChange={e => set('brand', e.target.value)} maxLength={80} /></NuLabel>
+        <NuLabel label={nt('Shop')}><TextField value={f.retailer} onChange={e => set('retailer', e.target.value)} maxLength={80} /></NuLabel>
+        <NuLabel label={nt('Category')}><TextField value={f.category} onChange={e => set('category', e.target.value)} maxLength={60} /></NuLabel>
+        <NuLabel label={nt('Barcode')}><TextField inputMode="numeric" value={f.barcode} onChange={e => set('barcode', e.target.value)} maxLength={32} /></NuLabel>
       </div>
       <div className="nu-edit-row">
         <MenuButton title={nt('Kind')} value={f.kind} options={KINDS.map(([v, l]) => ({ value: v, label: nt(l) }))} onChange={v => set('kind', v)} />
@@ -130,12 +131,11 @@ export default function FoodEdit() {
       <h2 id="fe-nut" className="nu-h2">{nt('Nutrition per 100 {0}', unit)}</h2>
       <p className="muted small">{nt('Copy these from the pack. Leave a box empty if the pack does not say: unknown is not the same as zero.')}</p>
       <div className="nu-grid2">
-        {NUTRIENTS.map(k => <label key={k} className="nu-label">
-          <span>{nt(LABELS[k])} <span className="muted">{UNIT[k] || 'g'}</span>
-            {estimated.has(k) && <span className="nu-est" title={nt('worked out from another value')}>{nt('est.')}</span>}</span>
+        {NUTRIENTS.map(k => <NuLabel key={k} label={<>{nt(LABELS[k])} <span className="muted">{UNIT[k] || 'g'}</span>
+            {estimated.has(k) && <span className="nu-est" title={nt('worked out from another value')}>{nt('est.')}</span>}</>}>
           <NumberField className="field" nullable value={f.per100[k]} onChange={v => setNut(k, v)} />
           {f.per100[k] == null && <span className="nu-missing small">{nt('unknown')}</span>}
-        </label>)}
+        </NuLabel>)}
       </div>
       {warnings.length > 0 && <ul className="nu-warn" role="alert">{warnings.map(w => <li key={w}>{w}</li>)}</ul>}
       {missing.length > 0 && missing.length < NUTRIENTS.length && <p className="small nu-flag">{nt('Unknown: {0}. Totals that include this food will say they are at least that much.', missing.map(k => nt(LABELS[k]).toLowerCase()).join(', '))}</p>}
@@ -156,8 +156,8 @@ export default function FoodEdit() {
       <p className="muted small">{nt('The portions you actually use: a scoop, a slice, a wrap. "Weigh each time" is for things you weigh on the day.')}</p>
       {f.servings.map((s, i) => <div key={i} className="nu-serving">
         <div className="nu-inline">
-          <label className="nu-label nu-grow">{nt('Name')}<TextField value={s.name} onChange={e => setServing(i, { name: e.target.value })} maxLength={40} /></label>
-          <label className="nu-label nu-w90">{nt('Weight ({0})', unit)}<NumberField className="field" nullable value={s.amount} onChange={v => setServing(i, { amount: v })} /></label>
+          <NuLabel className="nu-grow" label={nt('Name')}><TextField value={s.name} onChange={e => setServing(i, { name: e.target.value })} maxLength={40} /></NuLabel>
+          <NuLabel className="nu-w90" label={nt('Weight ({0})', unit)}><NumberField className="field" nullable value={s.amount} onChange={v => setServing(i, { amount: v })} /></NuLabel>
           <button type="button" className="iconbtn" onClick={() => set('servings', f.servings.filter((_, j) => j !== i))} aria-label={nt('Remove serving {0}', s.name || i + 1)}><Icon name="trash" /></button>
         </div>
         <div className="nu-switchrow"><span id={'fe-var-' + i}>{nt('Weigh each time')}</span>
@@ -174,8 +174,8 @@ export default function FoodEdit() {
     <section className="card nu-form" aria-labelledby="fe-pack">
       <h2 id="fe-pack" className="nu-h2">{nt('Pack and price')}</h2>
       <div className="nu-grid2">
-        <label className="nu-label">{nt('Pack size ({0})', unit)}<NumberField className="field" nullable value={f.packageSize} onChange={v => set('packageSize', v)} /></label>
-        <label className="nu-label">{nt('Price per pack {0}', currency ? '(' + currency + ')' : '')}<NumberField className="field" nullable value={f.price} onChange={v => set('price', v)} /></label>
+        <NuLabel label={nt('Pack size ({0})', unit)}><NumberField className="field" nullable value={f.packageSize} onChange={v => set('packageSize', v)} /></NuLabel>
+        <NuLabel label={nt('Price per pack {0}', currency ? '(' + currency + ')' : '')}><NumberField className="field" nullable value={f.price} onChange={v => set('price', v)} /></NuLabel>
       </div>
     </section>
 
@@ -187,7 +187,7 @@ export default function FoodEdit() {
     <section className="card nu-form" aria-labelledby="fe-more">
       <h2 id="fe-more" className="nu-h2">{nt('Details')}</h2>
       <ChipInput label={nt('Other names (for search)')} values={f.aliases} onChange={v => set('aliases', v)} />
-      <label className="nu-label">{nt('Notes')}<TextArea value={f.notes} onChange={e => set('notes', e.target.value)} maxLength={500} /></label>
+      <NuLabel label={nt('Notes')}><TextArea value={f.notes} onChange={e => set('notes', e.target.value)} maxLength={500} /></NuLabel>
       <div className="nu-edit-row"><span className="nu-label-text">{nt('Where the values came from')}</span>
         <MenuButton title={nt('Source')} value={f.source} options={SOURCES.map(([v, l]) => ({ value: v, label: nt(l) }))} onChange={v => set('source', v)} /></div>
       <div className="nu-switchrow nu-verify"><span id="fe-ver">{nt('Verified: I checked these values against the pack')}</span>

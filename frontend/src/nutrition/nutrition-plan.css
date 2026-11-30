@@ -112,6 +112,12 @@
   .narrow.nu-pl-wide{max-width:1280px}
   .nu-pl-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:start}
   .nu-pl-day{padding:10px}
+  /* A day column is about 150px wide: the name gets a full-width line of its own (wrapping by
+     word), and the amount and the Log and more buttons share the line under it. */
+  .nu-pl-entry{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:4px;row-gap:2px;min-width:0}
+  .nu-pl-entry .nu-pl-row-main{display:contents}
+  .nu-pl-entry .nu-pl-title{grid-column:1/-1;min-width:0;overflow-wrap:break-word}
+  .nu-pl-entry .nu-pl-row-main>.muted{min-width:0}
 }
 
 /* ---- shopping --------------------------------------------------------------------------- */

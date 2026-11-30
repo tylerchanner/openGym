@@ -12,11 +12,9 @@ const FILTERS = [
   ['readyNow', () => nt('Ready now'), true],
   ['maxMinutes', () => nt('Under 20 min'), 20],
   ['highProtein', () => nt('High protein'), true],
-  ['batchCook', () => nt('Batch cook'), true],
+  ['batchDays', () => nt('Batch cook'), 3],
   ['portable', () => nt('Portable, for work'), true],
 ]
-
-const ideaText = i => (typeof i === 'string' ? { name: i } : { name: i.name || i.title || '', why: i.why || i.note || i.description || '' })
 
 export default function SuggestSheet({ date, dayType, shut }) {
   const { meals } = useSettings()
@@ -87,7 +85,7 @@ export default function SuggestSheet({ date, dayType, shut }) {
     {res?.ideas?.length > 0 && <section className="nu-pl-ideas" aria-label={nt('Ideas from the assistant')}>
       <h4>{nt('Ideas from the assistant')}</h4>
       <p className="muted small">{nt('Ideas only: not saved, with no calorie or protein numbers. Make one into a recipe to get real values.')}</p>
-      <ul className="nu-pl-plain">{res.ideas.map((i, n) => { const d = ideaText(i); return <li key={n}><b>{d.name}</b>{d.why && <span className="muted small"> {d.why}</span>}</li> })}</ul>
+      <ul className="nu-pl-plain">{res.ideas.map((i, n) => <li key={n}><b>{i.name}</b>{i.why && <span className="muted small"> {i.why}</span>}</li>)}</ul>
     </section>}
     <button className="btn plain" onClick={shut}>{nt('Close')}</button>
   </div>
