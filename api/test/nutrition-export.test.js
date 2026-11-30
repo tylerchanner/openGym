@@ -7,7 +7,7 @@ import { harness, dataUrl, PNG, FOODS } from './nutrition-helpers.mjs';
 const h = await harness();
 after(() => h.cleanup());
 const { call, fail, dbm } = h;
-const { csvCell, toCsv, exportCsv, exportJson, vacuumCopy } = await import('../nutrition/export.js');
+const { csvCell, toCsv, exportCsv, exportJson, importBackup, vacuumCopy } = await import('../nutrition/export.js');
 const { LATEST } = await import('../nutrition/migrations.js');
 
 /** A profile with something in every table. */
@@ -176,4 +176,31 @@ test('the SQLite copy is a readable database with the same data and the same ver
     copy.close();
     assert.equal(fs.readFileSync(file).subarray(0, 15).toString(), 'SQLite format 3');
   } finally { fs.unlinkSync(file); }
+});
+
+test('import cannot go round the per-profile photo limit: replace counts the incoming photos, merge adds what stays', async () => {
+  await populate('pq1');
+  const base = viaJson(await call('pq1', 'backup.export', { photos: true }));
+  const one = base.tables.photos[0], size = Buffer.from(one.bytes, 'base64').length;
+  const withPhotos = ids => { const d = viaJson(base); d.tables.photos = ids.map(id => ({ ...one, id })); d.tables.foods.forEach(f => { f.product_photo = null; }); return d; };
+  const bytesIn = uid => dbm.openProfile(uid).prepare('SELECT COALESCE(SUM(length(bytes)), 0) AS n FROM photos').get().n;
+
+  // Replace: only the incoming photos count, whatever the profile holds now.
+  const db = dbm.openProfile('pq2');
+  await call('pq2', 'photos.put', { dataUrl: dataUrl(PNG), kind: 'label' });
+  const three = withPhotos(['p_a', 'p_b', 'p_c']);
+  assert.throws(() => importBackup(db, { data: three, mode: 'replace' }, 3 * size - 1), e => e.code === 'too-large' && e.status === 400 && /photo limit/.test(e.message));
+  assert.equal(bytesIn('pq2'), size, 'a refused import changes nothing');
+  importBackup(db, { data: three, mode: 'replace' }, 3 * size);
+  assert.equal(bytesIn('pq2'), 3 * size, 'replace dropped the old photo and kept the three');
+
+  // Merge: the photos already there (and not replaced) count with the incoming ones.
+  const mdb = dbm.openProfile('pq3');
+  importBackup(mdb, { data: withPhotos(['p_x', 'p_y']), mode: 'replace' }, 1e9);
+  assert.throws(() => importBackup(mdb, { data: withPhotos(['p_z']), mode: 'merge' }, 3 * size - 1), e => e.code === 'too-large');
+  assert.equal(bytesIn('pq3'), 2 * size);
+  importBackup(mdb, { data: withPhotos(['p_z']), mode: 'merge' }, 3 * size);
+  assert.equal(bytesIn('pq3'), 3 * size);
+  importBackup(mdb, { data: withPhotos(['p_x']), mode: 'merge' }, 3 * size);   // replaces its own row: not counted twice
+  assert.equal(bytesIn('pq3'), 3 * size);
 });

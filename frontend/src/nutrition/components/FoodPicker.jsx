@@ -34,7 +34,7 @@ export default function FoodPicker({ title, onPick, onClose }) {
   }, [q])
   return <div className="sheet-body nu-picker">
     <div className="sheet-title">{title || nt('Choose a food')}</div>
-    <SearchField value={q} onChange={setQ} onClear={() => setQ('')} placeholder={nt('Search your foods')} autoFocus />
+    <SearchField value={q} onChange={e => setQ(e.target.value)} onClear={() => setQ('')} placeholder={nt('Search your foods')} aria-label={nt('Search your foods')} autoFocus />
     {error && <div className="nu-error" role="alert">{error}</div>}
     {list && !list.length && <div className="muted small" style={{ padding: '16px 4px' }}>{q ? nt('No saved food matches "{0}".', q) : nt('No foods saved yet.')}</div>}
     <ul className="nu-list" aria-busy={!list}>

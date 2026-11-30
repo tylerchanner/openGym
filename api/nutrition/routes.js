@@ -12,8 +12,10 @@ import { getPhoto } from './foods.js';
 import { exportJson, exportCsv, vacuumCopy } from './export.js';
 import { lookupDisabled } from './barcode.js';
 
-/** NUTRITION=off (also 0, false, no) takes the whole feature away; the routes then answer 404. */
-export const nutritionOn = !/^(off|0|false|no)$/i.test(process.env.NUTRITION || '');
+/** NUTRITION=on (also 1, true, yes) turns the feature on; anything else leaves it off and the routes
+ *  answer 404. Off by default so a server built from this tree answers /api/config exactly as
+ *  upstream's does (its tests pin that shape); this fork's docker-compose.nutrition.yml sets it on. */
+export const nutritionOn = /^(on|1|true|yes)$/i.test(process.env.NUTRITION || '');
 
 export const ai = createAi();
 

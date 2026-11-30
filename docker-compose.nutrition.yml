@@ -12,6 +12,10 @@ services:
   api:
     image: opengym-nutrition-api:local
     pull_policy: build
+    environment:
+      # The Food area is off unless this says on (api/nutrition/routes.js). NUTRITION=off in .env
+      # turns it off again without touching this file.
+      - NUTRITION=${NUTRITION:-on}
   web:
     image: opengym-nutrition-web:local
     pull_policy: build

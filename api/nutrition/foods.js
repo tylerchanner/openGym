@@ -11,7 +11,7 @@ const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 /* ---------- photos ---------- */
 
 export const MAX_PHOTO_BYTES = 1.5 * 1024 * 1024;
-const MAX_PHOTO_TOTAL = 256 * 1024 * 1024;
+export const MAX_PHOTO_TOTAL = 256 * 1024 * 1024;
 
 /** The image type the bytes really are, from their magic numbers, or null. */
 export function sniffImage(buf) {

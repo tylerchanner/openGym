@@ -15,11 +15,15 @@ ever happens and the AI buttons do not appear.
 | Photograph a label, pack, meal deal or supplement tub | The photos, downscaled on your phone to about 1280 px, plus any hint you typed |
 | Photograph a plated meal | The photo and any text you typed |
 | Create a recipe from a description | Your description and the matching saved foods, as above |
-| Ask what to eat, with AI turned on for that request | Your question; the top 8 candidates the app ranked itself (names, kcal and protein per serving, minutes); your remaining calories and protein for the day; your food preferences (likes, dislikes, avoid) |
-| Plan a week with AI | The dates; your saved recipe names with kcal and protein per serving; your targets; your preferences |
+| Ask what to eat, with AI turned on for that request | Your question; the top 8 candidates the app ranked itself (names, kcal and protein per serving, minutes, whether you can make it now, and up to three of the app's reasons, such as "Ready to eat: 3 portions left" or "464 kcal fits the 800 kcal left"); your food preferences (likes, dislikes, avoid) |
+| Plan a week with AI | The dates; your saved recipes (names, kcal and protein per serving, minutes, tags); matching saved food names; your remaining targets; your preferences |
 
-What is never sent: your food diary history, body weight, workouts, pantry quantities, account
-details, or the whole food database.
+What is never sent: your food diary history, body weight, workouts, account details, or the whole
+food database. Pantry amounts are not sent, except as the app's own short reasons for a
+suggestion (a count of cooked portions left, or that you have the ingredients).
+
+The AI shares the Coach's daily limit for the whole server, and each profile also has its own
+nutrition limit (`NUTRITION_AI_DAILY`) and at most two AI requests running at once.
 
 Every number you see is calculated by the app from your saved values. The AI only says which
 food you meant and how much. Text from your foods and requests is passed to the model as data,

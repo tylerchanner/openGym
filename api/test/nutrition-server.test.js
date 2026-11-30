@@ -33,7 +33,7 @@ async function start(t, { dataDir, env = {}, coach } = {}) {
   if (own) { dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'nutrition-srv-')); seed(dataDir, coach); }
   const child = spawn(process.execPath, ['server.js'], {
     cwd: API, stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, PORT: '0', DATA_DIR: dataDir, ORIGIN: 'http://localhost:8080', RP_ID: 'localhost', ...env }
+    env: { ...process.env, PORT: '0', DATA_DIR: dataDir, ORIGIN: 'http://localhost:8080', RP_ID: 'localhost', NUTRITION: 'on', ...env }
   });
   const h = { log: '', dataDir, child };
   child.stdout.on('data', d => h.log += d);

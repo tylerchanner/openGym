@@ -15,11 +15,14 @@ const { LOG_SCHEMA } = await import('../nutrition/core/ai-schemas.js');
 const NOW = Date.parse('2026-03-10T12:00:00Z');
 const DAY = '2026-03-10';
 
-/** The slice of coach/config.js the adapter reads, for one provider. */
-function coach({ provider = 'fixture', enabled = true, connected = true, model = 'test-model', key = 'sk-test-key', options = {}, cred } = {}) {
-  const cfg = { provider, providerOptions: { [provider]: options }, maxOutputTokens: 16000 };
+/** The slice of coach/config.js the adapter reads, for one provider; cfg and binds show what it saved and bound. */
+function coach({ provider = 'fixture', enabled = true, connected = true, model = 'test-model', key = 'sk-test-key', options = {}, cred, caps, daily } = {}) {
+  const cfg = { provider, providerOptions: { [provider]: options }, maxOutputTokens: 16000, ...(caps ? { caps } : {}), ...(daily ? { daily } : {}) };
+  const binds = [];
   return {
+    cfg, binds,
     isEnabled: () => enabled, isConnected: () => connected, load: () => cfg,
+    save: patch => Object.assign(cfg, patch), bindInstanceCredential: uid => { binds.push(uid); },
     providerMeta: c => HTTP_PROVIDERS[c.provider] || (c.provider === 'fixture' ? { label: 'Fixture (testing)' } : { label: 'Claude (Anthropic)', runtime: 'Claude Agent SDK' }),
     credentialFor: () => cred || (provider === 'compatible' && !key ? { ok: true, auth: null } : { ok: true, auth: { token: key } }),
     modelFor: () => model
@@ -197,6 +200,79 @@ test('the daily cap answers 429 with retryAfter, and the log holds counts and ou
     process.env.NUTRITION_AI_DAILY = '0';
     assert.equal((await ask(ai, 'cap1')).items.length, 0, '0 means no cap');
   } finally { delete process.env.NUTRITION_AI_DAILY; }
+});
+
+/** A fixture AI whose answers wait for release(), so calls overlap. */
+function slowFixture(c) {
+  let release; const gate = new Promise(r => { release = r; });
+  const a = createAi({ coach: c, sleep: noSleep });
+  a.setFixture(async () => { await gate; return ANSWER; });
+  return { ai: a, release };
+}
+const outcomes = list => list.map(r => (r.status === 'fulfilled' ? 'ok' : r.reason.code));
+
+test('parallel calls cannot all pass the daily cap: the call is reserved before the provider is asked', async () => {
+  process.env.NUTRITION_AI_DAILY = '2';
+  try {
+    const { ai: slow, release } = slowFixture(coach());
+    const calls = [1, 2, 3].map(() => ask(slow, 'race1'));   // none has answered yet
+    assert.equal(dbm.openProfile('race1').prepare('SELECT COUNT(*) AS n FROM ai_log').get().n, 2, 'two are reserved, the third was refused');
+    release();
+    const out = outcomes(await Promise.allSettled(calls));
+    assert.deepEqual(out.sort(), ['ai-cap', 'ok', 'ok']);
+    const rows = dbm.openProfile('race1').prepare('SELECT ok, error FROM ai_log').all();
+    assert.deepEqual(rows.map(r => [r.ok, r.error]), [[1, ''], [1, '']], 'the reserved rows are settled with the outcome');
+    // A failure settles its row as failed, and still counts against the day.
+    const bad = createAi({ coach: coach(), sleep: noSleep });
+    bad.setFixture(async () => 'not json');
+    await ask(bad, 'race2').catch(() => {});
+    const row = dbm.openProfile('race2').prepare('SELECT ok, error FROM ai_log').get();
+    assert.equal(row.ok, 0); assert.notEqual(row.error, 'in progress'); assert.equal(bad.usage(dbm.openProfile('race2'), NOW).used, 1);
+  } finally { delete process.env.NUTRITION_AI_DAILY; }
+});
+
+test('at most two AI calls per profile are in flight: the third is ai-busy (429), and a finished call frees a place', async () => {
+  const { ai: slow, release } = slowFixture(coach());
+  const calls = [1, 2, 3].map(() => ask(slow, 'busy1'));
+  const third = await calls[2].catch(e => e);
+  assert.equal(third.status, 429); assert.equal(third.code, 'ai-busy'); assert.match(third.message, /still working/);
+  assert.equal(dbm.openProfile('busy1').prepare('SELECT COUNT(*) AS n FROM ai_log').get().n, 2, 'a refused call is not logged or counted');
+  const other = ask(slow, 'busy2');   // another profile has its own two places
+  release();
+  await Promise.all([calls[0], calls[1], other]);
+  assert.deepEqual(await ask(slow, 'busy1'), ANSWER, 'places are free again once the calls finish');
+  // A call that throws frees its place too.
+  const boom = createAi({ coach: coach(), sleep: noSleep });
+  boom.setFixture(async () => { throw new Error('boom'); });
+  for (let i = 0; i < 4; i++) assert.equal((await ask(boom, 'busy3').catch(e => e)).code === 'ai-busy', false);
+});
+
+test('the Coach instance cap counts nutrition calls in the same daily number, and refuses without spending', async () => {
+  const c = coach({ caps: { perProfileDaily: 10, instanceDaily: 3 }, daily: { date: '2000-01-01', count: 99 } });
+  const a = createAi({ coach: c, sleep: noSleep });
+  a.setFixture(async () => ANSWER);
+  await ask(a, 'inst1'); await ask(a, 'inst2');
+  assert.equal(c.cfg.daily.count, 2, 'an old day starts again, and each call is counted');
+  c.cfg.daily.count = 3;   // the Coach used the rest of today
+  const e = await ask(a, 'inst3').catch(x => x);
+  assert.equal(e.status, 429); assert.equal(e.code, 'ai-cap'); assert.match(e.message, /this server/i); assert.ok(e.retryAfter >= 60);
+  assert.equal(c.cfg.daily.count, 3); assert.equal(dbm.openProfile('inst3').prepare('SELECT COUNT(*) AS n FROM ai_log').get().n, 0);
+  assert.deepEqual(c.binds, ['inst1', 'inst2'], 'a refused call binds nobody');
+  c.cfg.caps.instanceDaily = 0;   // 0 = unlimited
+  assert.deepEqual(await ask(a, 'inst3'), ANSWER);
+});
+
+test('a personal credential is bound to the profile that spends it, before the provider is called', async () => {
+  const c = coach({ provider: 'openai' });
+  let boundWhenSent = null;
+  const w = wire(res({ choices: [{ message: { content: JSON.stringify(ANSWER) } }] }));
+  const a = createAi({ coach: c, sleep: noSleep, fetchFor: () => async (...args) => { boundWhenSent = [...c.binds]; return w.fetchFor()(...args); } });
+  await ask(a, 'bind1');
+  assert.deepEqual(boundWhenSent, ['bind1']);
+  // Off (no credential for this profile): nothing is spent, nothing is bound.
+  const refused = coach({ provider: 'openai', cred: { ok: false, reason: 'shared-account', message: 'single shared account' } });
+  assert.equal((await ask(createAi({ coach: refused, sleep: noSleep }), 'bind2').catch(x => x)).code, 'ai-off');
+  assert.deepEqual(refused.binds, []);
 });
 
 test('failures are logged without detail, and entries older than 90 days are pruned', async () => {

@@ -10,7 +10,10 @@
  *   - the answer is JSON and is checked by core/ai-schemas.js validate(); a wrong shape is an
  *     error for the person, never a half-used answer;
  *   - every call is counted against a per-profile daily cap and logged (kind, ok, a short error:
- *     never the prompt, never an image) for 90 days;
+ *     never the prompt, never an image) for 90 days. The call is reserved (its row written) in the
+ *     same synchronous step as the cap check, so parallel requests cannot all pass the check;
+ *   - it spends the Coach's credential, so it applies the Coach's gates on whose credential and
+ *     how much (see reserve()), but not the Coach's consent: see the note there;
  *   - user-controlled text goes into delimited data sections, and the model is told that text
  *     there is data, not instructions.
  * The model only proposes: ai-ops.js checks every id and does every calorie of arithmetic. */
@@ -24,6 +27,7 @@ import { validate } from './core/ai-schemas.js';
 import { NutritionError } from './common.js';
 
 const DAY_MS = 86400000;
+const MAX_IN_FLIGHT = 2;   // provider calls one profile may have waiting at once
 const RETRY_STATUSES = new Set([429, 500, 502, 503, 504, 529]);
 const RETRY_DELAYS_MS = [1500, 4000];
 const SCHEMA_ERR = /response_format|json_schema|json_object|structured|\bschema\b|additionalProperties|text\.format/i;
@@ -127,6 +131,7 @@ const startOfLocalDay = ms => { const d = new Date(ms); d.setHours(0, 0, 0, 0); 
 
 export function createAi({ coach = coachConfig, fetchFor = nodeFetchFor, sleep = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
   let fixture = null;
+  const inFlight = new Map();   // uid -> provider calls waiting right now (this process)
 
   /** Where and how a profile's call would go, or { off: message }. Never throws. */
   function target(uid) {
@@ -160,16 +165,60 @@ export function createAi({ coach = coachConfig, fetchFor = nodeFetchFor, sleep =
     if (t.off) return { available: false, provider: null, providerLabel: null, sends: '', reason: t.off, ...usage(db, now) };
     return {
       available: true, provider: t.provider, providerLabel: t.label,
-      sends: `Your request, a short list of matching saved foods and recipe names, and any photo you choose to send go to ${t.label}. Nothing else leaves this server.`,
+      sends: `Your request, the names of matching saved foods and recipes, and any photo you choose to send go to ${t.label}. Meal suggestions and week plans also send your remaining calories, targets and food preferences. Nothing else leaves this server.`,
       ...usage(db, now)
     };
   }
 
-  function logCall(db, now, kind, summary, ok, error) {
+  /** Close a reserved call's row with its outcome. The log is a courtesy: a full disk must not turn an answer into a failure. */
+  function settle(db, now, id, ok, error) {
     try {
-      db.prepare('INSERT INTO ai_log (at, kind, summary, ok, error) VALUES (?,?,?,?,?)').run(now, kind, summary.slice(0, 80), ok ? 1 : 0, String(error || '').slice(0, 160));
+      db.prepare('UPDATE ai_log SET ok = ?, error = ? WHERE id = ?').run(ok ? 1 : 0, String(error || '').slice(0, 160), id);
       db.prepare('DELETE FROM ai_log WHERE at < ?').run(now - 90 * DAY_MS);
-    } catch { /* the log is a courtesy: a full disk must not turn an answer into a failure */ }
+    } catch { /* see above */ }
+  }
+
+  /* The Coach's instance-wide daily count lives in coach.json (`daily`, UTC date), kept by
+   * coach/jobs.js at enqueue. jobs.js does not export it, so this reads and bumps the same field
+   * through config.js: one number covers Coach jobs and nutrition calls. */
+  const utcDay = () => new Date().toISOString().slice(0, 10);
+  const instanceUsed = cfg => (cfg.daily && cfg.daily.date === utcDay() ? cfg.daily.count : 0);
+
+  /**
+   * Every gate, then every side effect, with no await in between: node:sqlite is synchronous, so
+   * check + reserve is atomic within this process and N parallel requests cannot all pass a cap
+   * of N-1. Mirrors coach/jobs.js enqueue(), minus the consent gate:
+   *   - consent: the Coach's consent covers sending TRAINING data to the provider. Nutrition sends
+   *     different data (listed in docs/nutrition/PRIVACY.md), chosen by the person in each request,
+   *     so the Coach's agreement is neither required nor read here;
+   *   - whose credential: credentialFor() in target() already refuses every profile but the bound
+   *     one; the first profile to spend a personal credential (cli-token, oauth) binds it here, as
+   *     in the Coach (an API key binds to nobody);
+   *   - how much: the Coach's instance-wide daily cap, with nutrition calls counted in the same
+   *     number. The Coach's per-profile cap (10 a day by default) is for Coach jobs only: nutrition
+   *     has its own per-profile cap (NUTRITION_AI_DAILY).
+   * Returns the id of the pending ai_log row.
+   */
+  function reserve(ctx, kind, summary) {
+    const { uid, db, now } = ctx;
+    const cap = dailyCap();
+    if (cap > 0 && usage(db, now).used >= cap) {
+      const retryAfter = Math.max(60, Math.ceil((startOfLocalDay(now) + DAY_MS - now) / 1000));
+      throw new NutritionError(429, 'ai-cap', `You have used today's ${cap} AI requests. They reset at midnight.`, { retryAfter });
+    }
+    const cfg = coach.load();
+    const instanceCap = (cfg.caps && cfg.caps.instanceDaily) || 0;
+    if (instanceCap > 0 && instanceUsed(cfg) >= instanceCap) {
+      const retryAfter = Math.max(60, Math.ceil((Date.parse(utcDay()) + DAY_MS - Date.now()) / 1000));
+      throw new NutritionError(429, 'ai-cap', 'This server has reached its daily limit for AI requests. Try again tomorrow, or ask an admin.', { retryAfter });
+    }
+    if ((inFlight.get(uid) || 0) >= MAX_IN_FLIGHT) throw new NutritionError(429, 'ai-busy', 'The AI is still working on your earlier requests. Wait for one to finish, then try again.', { retryAfter: 5 });
+    // Pending until settled: ok = 0 with this text. A crash leaves it counted, as the Coach counts at enqueue.
+    const id = db.prepare('INSERT INTO ai_log (at, kind, summary, ok, error) VALUES (?,?,?,0,?)').run(now, kind, summary.slice(0, 80), 'in progress').lastInsertRowid;
+    coach.bindInstanceCredential(uid);
+    coach.save({ daily: { date: utcDay(), count: instanceUsed(cfg) + 1 } });
+    inFlight.set(uid, (inFlight.get(uid) || 0) + 1);
+    return id;
   }
 
   /**
@@ -179,19 +228,18 @@ export function createAi({ coach = coachConfig, fetchFor = nodeFetchFor, sleep =
   async function json(ctx, { kind, schema, system = BASE_SYSTEM, prompt, images = [] }) {
     const t = target(ctx.uid);
     if (t.off) throw new NutritionError(400, 'ai-off', t.off);
-    const cap = dailyCap();
-    if (cap > 0 && usage(ctx.db, ctx.now).used >= cap) {
-      const retryAfter = Math.max(60, Math.ceil((startOfLocalDay(ctx.now) + DAY_MS - ctx.now) / 1000));
-      throw new NutritionError(429, 'ai-cap', `You have used today's ${cap} AI requests. They reset at midnight.`, { retryAfter });
-    }
     const summary = `${t.provider}${images.length ? ` +${images.length} image${images.length === 1 ? '' : 's'}` : ''}`;
+    const id = reserve(ctx, kind, summary);
     try {
       const value = await run(t, { ctx, kind, schema, system, prompt, images });
-      logCall(ctx.db, ctx.now, kind, summary, true, '');
+      settle(ctx.db, ctx.now, id, true, '');
       return value;
     } catch (e) {
-      logCall(ctx.db, ctx.now, kind, summary, false, e.message);
+      settle(ctx.db, ctx.now, id, false, e.message);
       throw e;
+    } finally {
+      const n = (inFlight.get(ctx.uid) || 1) - 1;
+      if (n > 0) inFlight.set(ctx.uid, n); else inFlight.delete(ctx.uid);
     }
   }
 

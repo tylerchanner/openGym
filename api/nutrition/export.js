@@ -11,8 +11,8 @@ import { cleanPer100 } from './core/nutrients.js';
 import { recipeNutrition } from './core/recipe.js';
 import { LATEST } from './migrations.js';
 import { tx, nutritionDir } from './db.js';
-import { bad, oneOf, isObj, unj, j } from './common.js';
-import { sniffImage, MAX_PHOTO_BYTES, loadFoods, foodsMap } from './foods.js';
+import { bad, tooLarge, oneOf, isObj, unj, j } from './common.js';
+import { sniffImage, MAX_PHOTO_BYTES, MAX_PHOTO_TOTAL, loadFoods, foodsMap } from './foods.js';
 import { loadRecipes } from './recipes.js';
 import { loadPantry } from './pantry.js';
 import { entryFrom } from './diary.js';
@@ -169,7 +169,7 @@ function checkRow(table, cols, row, i) {
 
 /** Validate everything, then write it in one transaction. merge upserts by id; replace empties the
  *  profile first. A backup that is wrong anywhere changes nothing. */
-export function importBackup(db, args) {
+export function importBackup(db, args, limit = MAX_PHOTO_TOTAL) {
   const mode = oneOf(args.mode, 'mode', ['merge', 'replace']);
   const data = args.data;
   if (!isObj(data) || data.app !== 'openGym-nutrition') throw bad('this is not an openGym nutrition backup');
@@ -203,6 +203,14 @@ export function importBackup(db, args) {
   if (!photoPresent && mode === 'replace') {
     // A backup without photos must not cut the photos the profile has: keep them, and keep the references to them.
     for (const p of plan) for (const c of PHOTO_REFS[p.t] || []) for (const r of p.rows) delete r[c];
+  }
+
+  // putPhoto caps what a profile may hold; an import must not be a way round it.
+  const incoming = new Map((plan.find(p => p.t === 'photos')?.rows || []).map(r => [r.id, r.bytes.length]));
+  if (photoPresent) {
+    let after = [...incoming.values()].reduce((a, n) => a + n, 0);
+    if (mode === 'merge') for (const r of db.prepare('SELECT id, length(bytes) AS n FROM photos').all()) if (!incoming.has(r.id)) after += r.n;
+    if (after > limit) throw tooLarge('this backup would take the profile over its photo limit. Export without photos, or delete some photos first');
   }
 
   try {
